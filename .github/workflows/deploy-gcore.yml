@@ -1,0 +1,91 @@
+name: deploy-gcore-cdn
+
+on:
+  workflow_dispatch:
+    inputs:
+      cdn_hostname:
+        description: "Custom hostname for Gcore CDN, e.g. chat.example.com"
+        required: true
+        type: string
+      enable_edge_tls:
+        description: "Enable after the hostname CNAME points to Gcore and DNS has propagated"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: gcore-cdn-deployment
+  cancel-in-progress: false
+
+jobs:
+  provision:
+    runs-on: ubuntu-latest
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+      TF_VAR_gcore_api_token: ${{ secrets.GCORE_API_TOKEN }}
+      TF_VAR_cdn_hostname: ${{ inputs.cdn_hostname }}
+      TF_VAR_enable_edge_tls: ${{ inputs.enable_edge_tls }}
+    steps:
+      - name: Check required secret
+        shell: bash
+        run: |
+          if [ -z "$TF_VAR_gcore_api_token" ]; then
+            echo "::error::Add GCORE_API_TOKEN under repository Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.11.4
+
+      - name: Restore previous Terraform state
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          previous_run="$(gh run list --workflow deploy-gcore.yml --status success --limit 5 --json databaseId --jq '.[0].databaseId // empty')"
+          if [ -n "$previous_run" ]; then
+            gh run download "$previous_run" --name gcore-terraform-state --dir gcore
+          else
+            echo "No previous Gcore state artifact; starting a new deployment."
+          fi
+
+      - name: Initialize Terraform
+        working-directory: gcore
+        run: terraform init -input=false
+
+      - name: Validate Terraform
+        working-directory: gcore
+        run: |
+          terraform fmt -check
+          terraform validate
+
+      - name: Plan Gcore CDN changes
+        working-directory: gcore
+        run: terraform plan -input=false -out=tfplan
+
+      - name: Apply Gcore CDN changes
+        working-directory: gcore
+        run: terraform apply -input=false -auto-approve tfplan
+
+      - name: Show CDN outputs
+        working-directory: gcore
+        run: terraform output
+
+      - name: Save Terraform state for subsequent runs
+        uses: actions/upload-artifact@v4
+        with:
+          name: gcore-terraform-state
+          path: |
+            gcore/terraform.tfstate
+            gcore/terraform.tfstate.backup
+          if-no-files-found: error
+          retention-days: 90
