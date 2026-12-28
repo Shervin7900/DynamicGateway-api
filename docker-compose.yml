@@ -16,7 +16,7 @@ services:
     networks: [gateway-net]
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:8080/health"]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
       interval: 20s
       timeout: 5s
       retries: 5
