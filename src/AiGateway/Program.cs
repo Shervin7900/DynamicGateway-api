@@ -1,13 +1,16 @@
 using System.Text;
 using System.Text.Json;
-using AiGateway;\nusing AiGateway.Gcore;\nusing Microsoft.Extensions.Options;
+using AiGateway;
+using AiGateway.Gcore;
+using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.DataProtection;
 using Prometheus;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDataProtection().SetApplicationName("AiGateway")
     .PersistKeysToFileSystem(new DirectoryInfo(builder.Configuration["Gateway:DataProtectionPath"] ?? "/app/keys"));
-builder.Services.Configure<GcoreCdnOptions>(builder.Configuration.GetSection(GcoreCdnOptions.SectionName));\nbuilder.Services.AddSingleton<ProviderStore>();
+builder.Services.Configure<GcoreCdnOptions>(builder.Configuration.GetSection(GcoreCdnOptions.SectionName));
+builder.Services.AddSingleton<ProviderStore>();
 builder.Services.AddHttpClient("upstream").ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
 {
     PooledConnectionLifetime = TimeSpan.FromMinutes(10),
