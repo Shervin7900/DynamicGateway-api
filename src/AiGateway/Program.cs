@@ -87,7 +87,7 @@ app.Use(async (context, next) =>
             if (context.Request.Path.StartsWithSegments("/v1beta/models"))
             {
                 var remainder = context.Request.Path.Value?["/v1beta/models/".Length..] ?? "";
-                requestedModel = remainder.Split(':', '/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+                requestedModel = remainder.Split(new[] { ':', '/' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
             }
             else if (context.Request.ContentLength != 0)
             {
