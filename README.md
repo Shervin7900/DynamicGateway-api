@@ -12,7 +12,7 @@ A self-hosted .NET 10 API gateway for routing supported AI client protocols to p
 - Model aliases, multiple per-agent client API keys via one JSON environment variable, and separate admin authentication.
 
 ## Quick start (Docker)
-1. Copy `.env.example` to `.env` and replace both secrets with long random values.
+1. Copy `.env.example` to `.env` and replace all placeholder secrets with unique long random values, including the gateway client, admin, and Grafana credentials.
 2. Run `docker compose up --build -d`.
 3. Open `http://localhost:8080/admin`; enter the admin secret.
 4. Add a provider using its official API base URL, protocol, and authorized API key.
