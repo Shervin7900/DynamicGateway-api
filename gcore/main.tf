@@ -41,8 +41,13 @@ variable "enable_edge_tls" {
   default     = false
 }
 
+locals {
+  # Gcore-provided shared domains include their own managed TLS certificate.
+  is_gcore_shared_hostname = endswith(var.cdn_hostname, ".gcorecdn.com") || endswith(var.cdn_hostname, ".gcdn.co")
+}
+
 resource "gcore_cdn_sslcert" "dynamicgateway" {
-  count     = var.enable_edge_tls ? 1 : 0
+  count     = var.enable_edge_tls && !local.is_gcore_shared_hostname ? 1 : 0
   name      = "dynamicgateway-edge-tls"
   automated = true
 }
@@ -64,8 +69,9 @@ resource "gcore_cdn_resource" "dynamicgateway" {
   cname           = var.cdn_hostname
   origin_group    = gcore_cdn_origingroup.dynamicgateway.id
   origin_protocol = "HTTPS"
-  ssl_enabled     = var.enable_edge_tls
-  ssl_data        = var.enable_edge_tls ? gcore_cdn_sslcert.dynamicgateway[0].id : null
+  # Gcore shared hostnames require HTTPS and use Gcore-managed TLS (ssl_data = null).
+  ssl_enabled     = local.is_gcore_shared_hostname || var.enable_edge_tls
+  ssl_data        = local.is_gcore_shared_hostname ? null : (var.enable_edge_tls ? gcore_cdn_sslcert.dynamicgateway[0].id : null)
 
   options {
     # Do not cache authenticated requests, agent outputs, or API responses.
@@ -81,7 +87,7 @@ resource "gcore_cdn_resource" "dynamicgateway" {
 
     redirect_http_to_https {
       enabled = true
-      value   = var.enable_edge_tls
+      value   = local.is_gcore_shared_hostname || var.enable_edge_tls
     }
   }
 }
