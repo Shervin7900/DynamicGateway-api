@@ -72,6 +72,14 @@ jobs:
         working-directory: gcore
         run: terraform init -input=false
 
+      - name: Import Gcore objects created by the previous failed run
+        if: ${{ hashFiles('gcore/terraform.tfstate') == '' }}
+        working-directory: gcore
+        shell: bash
+        run: |
+          terraform import -input=false gcore_cdn_client_config.account 1128309
+          terraform import -input=false gcore_cdn_origingroup.dynamicgateway 1580262
+
       - name: Validate Terraform
         working-directory: gcore
         run: |
