@@ -1,6 +1,6 @@
 using System.Text;
 using AiGateway;
-using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection;\nusing Prometheus;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDataProtection().SetApplicationName("AiGateway")
@@ -32,7 +32,7 @@ app.Use(async (context, next) =>
             return;
         }
     }
-    else if (!context.Request.Path.StartsWithSegments("/health"))
+    else if (!context.Request.Path.StartsWithSegments("/health") && !context.Request.Path.StartsWithSegments("/metrics"))
     {
         var expected = app.Configuration["Gateway:ClientApiKey"] ?? "";
         var supplied = context.Request.Headers["X-Api-Key"].ToString();
@@ -49,7 +49,7 @@ app.Use(async (context, next) =>
     await next();
 });
 
-app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "AiGateway" }));
+app.UseHttpMetrics();\napp.MapMetrics("/metrics");\napp.MapGet("/health", () => Results.Ok(new { status = "ok", service = "AiGateway" }));
 app.MapGet("/admin", async context =>
 {
     context.Response.ContentType = "text/html; charset=utf-8";
