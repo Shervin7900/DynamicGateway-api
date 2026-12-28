@@ -71,6 +71,21 @@ The feature is disabled by default. Set `Gcore:Enabled` to `true` and update the
 
 The protected diagnostic endpoint is `GET /admin/api/edge/gcore` and requires the normal `X-Admin-Key` authentication.
 
+## Deploy from GitHub Actions
+
+A manual deployment workflow is available at `.github/workflows/deploy-gcore.yml`.
+
+1. In the GitHub repository, open **Settings → Secrets and variables → Actions**.
+2. Add a repository secret named `GCORE_API_TOKEN` containing a Gcore API token with CDN management permissions. Do not commit the token or paste it into chat.
+3. Open **Actions → deploy-gcore-cdn → Run workflow**.
+4. Enter the custom CDN hostname you control, such as `chat.example.com`. Keep **Enable edge TLS** off for the first deployment.
+5. After the workflow succeeds, copy the CDN CNAME target from the workflow output or Gcore Portal and create that CNAME at your DNS provider.
+6. Once DNS points to Gcore and has propagated, run the workflow again with **Enable edge TLS** on.
+
+The workflow runs Terraform format/validation/plan/apply. It preserves Terraform state between workflow runs as a private-repository Actions artifact named `gcore-terraform-state` (90-day retention). Treat repository Actions artifacts as sensitive infrastructure data and restrict repository access accordingly. If the artifact expires or is deleted, do not run another apply until the state is restored or the existing CDN resources are imported, to avoid duplicate resources.
+
+This workflow does not change Cloudflare or EthioDeploy settings. It only provisions the Gcore CDN configuration declared in this directory.
+
 ## Important limitation
 
 Pointing Gcore at the current public EthioDeploy hostname still sends traffic through EthioDeploy's public edge. It does not bypass a failing EthioDeploy proxy. If chat POST requests still fail, ask EthioDeploy for a direct origin hostname/private service endpoint and use that as the Gcore origin. Do not guess or expose an internal IP address.
