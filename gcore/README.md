@@ -1,0 +1,79 @@
+# Gcore CDN reverse proxy
+
+This directory adds an optional Gcore CDN front door for DynamicGateway. It does not replace or delete the Cloudflare Worker, Cloudflare Tunnel overlay, or Cloudflare documentation.
+
+## Architecture
+
+`Browser / PWA → Gcore CDN → HTTPS origin (EthioDeploy) → DynamicGateway → configured AI provider`
+
+Gcore CDN is configured in the Gcore control plane. The .NET classes in `src/AiGateway/Gcore/` bind the matching application-side settings for operations and the protected `GET /admin/api/edge/gcore` diagnostic endpoint; they do not provision a Gcore resource by themselves.
+
+## Recommended CDN resource settings
+
+Create a **Standard CDN resource** in the Gcore Customer Portal.
+
+- **Custom CDN hostname:** use a domain you control, e.g. `chat.example.com`.
+- **Origin:** `dynamicgateway-api.ethiodeploy.app` (or the direct origin hostname supplied by EthioDeploy, if available).
+- **Origin pull protocol:** HTTPS.
+- **Host header:** `dynamicgateway-api.ethiodeploy.app` when using the public EthioDeploy hostname. The origin must receive the hostname it expects.
+- **Allowed methods:** GET, HEAD, OPTIONS, POST.
+- **HTTPS:** enable HTTP-to-HTTPS redirect and attach a Gcore-managed or custom TLS certificate after the CNAME is configured.
+- **Caching:** disable edge caching for the gateway resource. This app serves authenticated API requests, streaming responses, admin data, and health/metrics endpoints. Do not cache `/v1/*`, `/v1beta/*`, `/admin/*`, `/health`, or `/metrics`. If you later want to cache static assets, use a separate explicit path rule and verify that it cannot match API routes.
+
+Gcore documents CDN resources as a mapping from custom hostnames to origin groups, with configurable origin protocol, Host header, caching, and allowed methods. See the official references below.
+
+## Configure with Terraform
+
+The `main.tf` file uses the Gcore Terraform provider v0 configuration documented by Gcore.
+
+1. Install Terraform and create a Gcore API token with the minimum permissions needed to manage CDN resources.
+2. Set the token in your shell; do not put it in source control:
+   ```bash
+   export TF_VAR_gcore_api_token="YOUR_GCORE_API_TOKEN"
+   ```
+3. Initialize and review:
+   ```bash
+   cd gcore
+   terraform init
+   terraform plan -var="cdn_hostname=chat.example.com"
+   ```
+4. Apply only after reviewing the plan:
+   ```bash
+   terraform apply -var="cdn_hostname=chat.example.com"
+   ```
+5. In the Gcore Portal, copy the CDN CNAME target assigned to the resource. Add a DNS CNAME record for `chat.example.com` pointing to that exact target. Do not guess the target.
+6. Complete Gcore's HTTPS certificate setup for the custom hostname and wait until the CDN resource is active and DNS is verified.
+
+The Terraform example intentionally disables edge caching and allows the HTTP methods required by the gateway. It does not create or alter DNS records because DNS is managed by whichever DNS provider hosts your domain.
+
+## Connect the PWA
+
+- Redeploy the latest `main` branch on EthioDeploy to publish the updated PWA settings label.
+- Open the PWA and select **Settings**.
+- If the PWA is served from the Gcore CDN hostname, leave **Edge Proxy / CDN URL** blank; same-origin requests will use Gcore automatically.
+- If the PWA is served from another hostname, enter the full Gcore CDN URL in **Edge Proxy / CDN URL**. Configure CORS on the origin/CDN for that PWA hostname as required.
+- Keep using your gateway client API key JSON and configured model/agent alias. Provider API keys remain stored in the gateway's protected provider store, not in Gcore.
+
+## Application configuration classes
+
+The `Gcore` section in `src/AiGateway/appsettings.json` is bound to these typed classes:
+
+- `GcoreCdnOptions`
+- `GcoreOriginOptions`
+- `GcoreCacheOptions`
+- `GcoreSecurityOptions`
+
+The feature is disabled by default. Set `Gcore:Enabled` to `true` and update the hostname/origin values for your deployment. These settings are descriptive/diagnostic; the actual CDN resource, DNS, TLS, and cache behavior are configured in Gcore.
+
+The protected diagnostic endpoint is `GET /admin/api/edge/gcore` and requires the normal `X-Admin-Key` authentication.
+
+## Important limitation
+
+Pointing Gcore at the current public EthioDeploy hostname still sends traffic through EthioDeploy's public edge. It does not bypass a failing EthioDeploy proxy. If chat POST requests still fail, ask EthioDeploy for a direct origin hostname/private service endpoint and use that as the Gcore origin. Do not guess or expose an internal IP address.
+
+## Official Gcore references
+
+- [CDN resource overview](https://docs.gcore.com/cdn/cdn-resources/overview)
+- [Manage CDN resources with Terraform](https://docs.gcore.com/cdn/terraform/manage-cdn-via-terraform)
+- [Gcore Terraform provider overview and authentication](https://docs.gcore.com/developer-tools/terraform/overview)
+- [Gcore troubleshooting: origin Host header and origin protocol](https://support.gcore.com/hc/en-us/articles/16360559584785-Content-unavailability-issues)
