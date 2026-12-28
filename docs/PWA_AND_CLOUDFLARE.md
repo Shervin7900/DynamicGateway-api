@@ -14,6 +14,26 @@ The PWA stores conversation text in the browser's local storage. The gateway key
 
 This first version is a chat client for models configured in this gateway. It does not create autonomous agents or discover provider model lists automatically. Enter the model ID or alias exactly as configured in the Admin console.
 
+## Multiple agent API keys
+
+Use one environment variable for as many agent keys as you need: `Gateway__ClientApiKeys`.
+Its value must be a JSON object whose property names are client API keys and whose values are arrays of permitted model IDs/aliases.
+
+Example value (replace every sample secret and alias):
+```json
+{
+  "dg_agent_a_REPLACE_WITH_RANDOM_SECRET": ["coding-agent", "gpt-4o"],
+  "dg_agent_b_REPLACE_WITH_RANDOM_SECRET": ["research-agent"],
+  "dg_shared_REPLACE_WITH_RANDOM_SECRET": ["*"]
+}
+```
+
+In EthioDeploy, create **one** environment variable named `Gateway__ClientApiKeys` and paste the complete JSON object as its value. When you add an agent, add another property to this same JSON value and redeploy; you do not need another environment variable. Each restricted key can call only the listed model IDs/aliases. The wildcard `["*"]` grants that key access to all models, so use it only when intended.
+
+The PWA continues to use the same Settings fields: paste the key belonging to the agent and enter that agent's permitted model/alias. The gateway returns HTTP 403 if a key tries to use a model outside its allow-list. Existing deployments using only `Gateway__ClientApiKey` continue to work as a single unrestricted legacy key. You can keep that legacy key while migrating, then remove it after confirming the new keys work.
+
+Keep the JSON value private. Do not commit real keys to GitHub or place them in frontend files.
+
 ## Put the EthioDeploy app behind Cloudflare
 
 The app is already served over HTTPS by EthioDeploy. For this hosted deployment, the simplest Cloudflare arrangement is to attach a custom hostname to the EthioDeploy project and then protect that hostname with Cloudflare Access. You do not need to run a second `cloudflared` container just to reach an app that is already publicly reachable.
