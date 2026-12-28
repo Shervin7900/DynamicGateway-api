@@ -52,6 +52,7 @@ app.Use(async (context, next) =>
 
 app.UseHttpMetrics();
 app.MapMetrics("/metrics");
+app.MapGet("/", () => Results.Ok(new { status = "ok", service = "AiGateway" }));
 app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "AiGateway" }));
 app.MapGet("/admin", async context =>
 {
