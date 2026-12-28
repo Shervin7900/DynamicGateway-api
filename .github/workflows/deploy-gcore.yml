@@ -45,11 +45,14 @@ jobs:
       GCORE_CDN_RESOURCE_ID: "2054096"
       TF_VAR_enable_edge_tls: ${{ inputs.enable_edge_tls }}
     steps:
-      - name: Validate custom CDN hostname
+      - name: Validate Gcore hostname and direct origin
         shell: bash
+        env:
+          CDN_HOSTNAME: ${{ inputs.cdn_hostname }}
+          ORIGIN_HOSTNAME: ${{ inputs.origin_hostname }}
         run: |
-          hostname="${{ inputs.cdn_hostname }}"
-          origin="${{ inputs.origin_hostname }}"
+          hostname="$CDN_HOSTNAME"
+          origin="$ORIGIN_HOSTNAME"
           if [[ "$hostname" == "dynamicgateway-api.ethiodeploy.app" || "$hostname" == *.ethiodeploy.app ]]; then
             echo "::error::The CDN hostname must be the Gcore-assigned hostname, not the EthioDeploy hostname."
             exit 1
