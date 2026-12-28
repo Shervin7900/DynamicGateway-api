@@ -9,6 +9,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       Gateway__ClientApiKey: ${GATEWAY_CLIENT_API_KEY:?Set GATEWAY_CLIENT_API_KEY}
+      Gateway__ClientApiKeys: ${GATEWAY_CLIENT_API_KEYS_JSON:-}
       Gateway__AdminApiKey: ${GATEWAY_ADMIN_API_KEY:?Set GATEWAY_ADMIN_API_KEY}
       Gateway__ProviderStorePath: /app/data/providers.json
       Gateway__DataProtectionPath: /app/keys
