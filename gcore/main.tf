@@ -23,6 +23,11 @@ variable "cdn_hostname" {
   type        = string
 }
 
+variable "origin_group_name" {
+  description = "Unique Gcore origin-group name for this deployment attempt."
+  type        = string
+}
+
 variable "origin_hostname" {
   description = "Public HTTPS origin hostname for the deployed gateway."
   type        = string
@@ -53,7 +58,7 @@ resource "gcore_cdn_sslcert" "dynamicgateway" {
 }
 
 resource "gcore_cdn_origingroup" "dynamicgateway" {
-  name     = "dynamicgateway-origin"
+  name     = var.origin_group_name
   use_next = false
 
   origin {
