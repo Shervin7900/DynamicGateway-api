@@ -1,10 +1,10 @@
 # Gcore CDN reverse proxy
 
-This directory adds an optional Gcore CDN front door for DynamicGateway. It does not replace or delete the Cloudflare Worker, Cloudflare Tunnel overlay, or Cloudflare documentation.
+Gcore is the intended public CDN/reverse-proxy front door for DynamicGateway. Cloudflare Worker and Tunnel integrations have been removed from this project.
 
 ## Architecture
 
-`Browser / PWA → Gcore CDN → HTTPS origin (EthioDeploy) → DynamicGateway → configured AI provider`
+`Browser / PWA → Gcore CDN → direct EthioDeploy origin (bypassing Cloudflare) → DynamicGateway → configured AI provider`
 
 Gcore CDN is configured in the Gcore control plane. The .NET classes in `src/AiGateway/Gcore/` bind the matching application-side settings for operations and the protected `GET /admin/api/edge/gcore` diagnostic endpoint; they do not provision a Gcore resource by themselves.
 
@@ -13,9 +13,9 @@ Gcore CDN is configured in the Gcore control plane. The .NET classes in `src/AiG
 Create a **Standard CDN resource** in the Gcore Customer Portal.
 
 - **Gcore-provided hostname:** use `my-site-wxwyz728.gcorecdn.com` if that exact hostname is assigned/available in your Gcore account. Select **Gcore domain** (not **Use your own domain**) when creating it. Gcore-provided hostnames need no DNS record. If the portal has not assigned this hostname, enter the prefix `my-site-wxwyz728` in the Gcore domain field and use the exact hostname Gcore displays.
-- **Origin:** `dynamicgateway-api.ethiodeploy.app` (or the direct origin hostname supplied by EthioDeploy, if available).
+- **Origin:** the direct, publicly reachable origin hostname or IP supplied by EthioDeploy. Do not use `dynamicgateway-api.ethiodeploy.app` if it resolves through Cloudflare; that produces a Cloudflare-to-Cloudflare origin hop and can return `origin_bad_gateway`.
 - **Origin pull protocol:** HTTPS.
-- **Host header:** `dynamicgateway-api.ethiodeploy.app` when using the public EthioDeploy hostname. The origin must receive the hostname it expects.
+- **Host header:** the value EthioDeploy specifies for the direct origin (usually `dynamicgateway-api.ethiodeploy.app`, even if the origin connection uses a different direct hostname/IP).
 - **Allowed methods:** GET, HEAD, OPTIONS, POST.
 - **HTTPS:** Gcore-provided `*.gcorecdn.com` and `*.gcdn.co` hostnames use Gcore-managed HTTPS automatically. For custom domains, enable edge TLS only after the required DNS validation has completed.
 - **Caching:** disable edge caching for the gateway resource. This app serves authenticated API requests, streaming responses, admin data, and health/metrics endpoints. Do not cache `/v1/*`, `/v1beta/*`, `/admin/*`, `/health`, or `/metrics`. If you later want to cache static assets, use a separate explicit path rule and verify that it cannot match API routes.
@@ -35,11 +35,11 @@ The `main.tf` file uses the Gcore Terraform provider v0 configuration documented
    ```bash
    cd gcore
    terraform init
-   terraform plan -var="cdn_hostname=my-site-wxwyz728.gcorecdn.com"
+   terraform plan -var="cdn_hostname=my-site-wxwyz728.gcorecdn.com" -var="origin_hostname=YOUR_DIRECT_ETHIODEPLOY_ORIGIN"
    ```
 4. Apply only after reviewing the plan:
    ```bash
-   terraform apply -var="cdn_hostname=my-site-wxwyz728.gcorecdn.com"
+   terraform apply -var="cdn_hostname=my-site-wxwyz728.gcorecdn.com" -var="origin_hostname=YOUR_DIRECT_ETHIODEPLOY_ORIGIN"
    ```
 5. For a Gcore-provided hostname, no DNS record or separate certificate request is required. Confirm the hostname shown on the resource matches `my-site-wxwyz728.gcorecdn.com` and wait until Gcore reports the CDN resource as active. The Terraform outputs show the resource ID and status.
 6. For a custom domain, add the exact CNAME record shown by Gcore, wait for DNS validation, then apply with `-var="enable_edge_tls=true"` to request the managed certificate.
@@ -79,11 +79,11 @@ A manual deployment workflow is available at `.github/workflows/deploy-gcore.yml
 
 The workflow runs Terraform format/validation/plan/apply. It preserves Terraform state between workflow runs as a private-repository Actions artifact named `gcore-terraform-state` (90-day retention). Treat repository Actions artifacts as sensitive infrastructure data and restrict repository access accordingly. If the artifact expires or is deleted, do not run another apply until the state is restored or the existing CDN resources are imported, to avoid duplicate resources.
 
-This workflow does not change Cloudflare or EthioDeploy settings. It only provisions the Gcore CDN configuration declared in this directory.
+The workflow now requires a direct `origin_hostname` input and refuses the known Cloudflare-fronted public EthioDeploy hostname. Set `origin_host_header` to the Host header EthioDeploy requires. This prevents silently routing Gcore back through Cloudflare.
 
 ## Important limitation
 
-Pointing Gcore at the current public EthioDeploy hostname still sends traffic through EthioDeploy's public edge. It does not bypass a failing EthioDeploy proxy. If chat POST requests still fail, ask EthioDeploy for a direct origin hostname/private service endpoint and use that as the Gcore origin. Do not guess or expose an internal IP address.
+The existing `dynamicgateway-api.ethiodeploy.app` origin is returning Cloudflare `origin_bad_gateway` responses. Gcore cannot bypass that proxy by itself when configured to fetch that same public URL. Ask EthioDeploy for a direct, publicly reachable origin hostname/IP and the required Host header. The deployment workflow now requires that direct endpoint and blocks the known public hostname. Do not guess an IP or expose a private service endpoint that Gcore cannot reach.
 
 ## Official Gcore references
 
