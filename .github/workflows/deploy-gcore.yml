@@ -39,7 +39,7 @@ jobs:
       TF_INPUT: "false"
       TF_VAR_gcore_api_token: ${{ secrets.GCORE_API_TOKEN }}
       TF_VAR_cdn_hostname: ${{ inputs.cdn_hostname }}
-      TF_VAR_origin_group_name: dynamicgateway-origin-${{ github.run_id }}-${{ github.run_attempt }}
+      TF_VAR_origin_group_name: dynamicgateway-origin-2054096
       TF_VAR_origin_hostname: ${{ inputs.origin_hostname }}
       TF_VAR_origin_host_header: ${{ inputs.origin_host_header }}
       GCORE_CDN_RESOURCE_ID: "2054096"
