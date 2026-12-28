@@ -75,7 +75,7 @@ resource "gcore_cdn_resource" "dynamicgateway" {
     }
 
     allowed_http_methods {
-      enabled              = true
+      enabled = true
       value   = ["GET", "HEAD", "OPTIONS", "POST"]
     }
 
