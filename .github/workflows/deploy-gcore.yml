@@ -8,6 +8,15 @@ on:
         required: true
         default: "my-site-wxwyz728.gcorecdn.com"
         type: string
+      origin_hostname:
+        description: "Direct EthioDeploy origin hostname/IP that bypasses Cloudflare (do not enter dynamicgateway-api.ethiodeploy.app)"
+        required: true
+        type: string
+      origin_host_header:
+        description: "Host header required by EthioDeploy; usually dynamicgateway-api.ethiodeploy.app"
+        required: true
+        default: "dynamicgateway-api.ethiodeploy.app"
+        type: string
       enable_edge_tls:
         description: "Enable after the hostname CNAME points to Gcore and DNS has propagated"
         required: true
@@ -31,6 +40,8 @@ jobs:
       TF_VAR_gcore_api_token: ${{ secrets.GCORE_API_TOKEN }}
       TF_VAR_cdn_hostname: ${{ inputs.cdn_hostname }}
       TF_VAR_origin_group_name: dynamicgateway-origin-${{ github.run_id }}-${{ github.run_attempt }}
+      TF_VAR_origin_hostname: ${{ inputs.origin_hostname }}
+      TF_VAR_origin_host_header: ${{ inputs.origin_host_header }}
       GCORE_CDN_RESOURCE_ID: "2054096"
       TF_VAR_enable_edge_tls: ${{ inputs.enable_edge_tls }}
     steps:
@@ -38,8 +49,17 @@ jobs:
         shell: bash
         run: |
           hostname="${{ inputs.cdn_hostname }}"
+          origin="${{ inputs.origin_hostname }}"
           if [[ "$hostname" == "dynamicgateway-api.ethiodeploy.app" || "$hostname" == *.ethiodeploy.app ]]; then
-            echo "::error::The EthioDeploy hostname is managed by EthioDeploy and cannot be pointed to Gcore by changing your DNS. Use a custom domain you control, or do not run Gcore CDN provisioning."
+            echo "::error::The CDN hostname must be the Gcore-assigned hostname, not the EthioDeploy hostname."
+            exit 1
+          fi
+          if [[ -z "$origin" || "$origin" == "dynamicgateway-api.ethiodeploy.app" || "$origin" == *.ethiodeploy.app ]]; then
+            echo "::error::Enter the direct EthioDeploy origin hostname/IP that bypasses its Cloudflare-fronted public URL. The public *.ethiodeploy.app URL can cause origin_bad_gateway."
+            exit 1
+          fi
+          if [[ "$origin" == *"://"* || "$origin" == */* ]]; then
+            echo "::error::Enter only the direct origin hostname or IP, without https:// or a path."
             exit 1
           fi
 
