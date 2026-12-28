@@ -17,7 +17,7 @@ Create a **Standard CDN resource** in the Gcore Customer Portal.
 - **Origin pull protocol:** HTTPS.
 - **Host header:** `dynamicgateway-api.ethiodeploy.app` when using the public EthioDeploy hostname. The origin must receive the hostname it expects.
 - **Allowed methods:** GET, HEAD, OPTIONS, POST.
-- **HTTPS:** enable HTTP-to-HTTPS redirect and attach a Gcore-managed or custom TLS certificate after the CNAME is configured.
+- **HTTPS:** use the two-phase Terraform process below. Do not redirect HTTP to HTTPS before the edge certificate is active.
 - **Caching:** disable edge caching for the gateway resource. This app serves authenticated API requests, streaming responses, admin data, and health/metrics endpoints. Do not cache `/v1/*`, `/v1beta/*`, `/admin/*`, `/health`, or `/metrics`. If you later want to cache static assets, use a separate explicit path rule and verify that it cannot match API routes.
 
 Gcore documents CDN resources as a mapping from custom hostnames to origin groups, with configurable origin protocol, Host header, caching, and allowed methods. See the official references below.
@@ -42,9 +42,13 @@ The `main.tf` file uses the Gcore Terraform provider v0 configuration documented
    terraform apply -var="cdn_hostname=chat.example.com"
    ```
 5. In the Gcore Portal, copy the CDN CNAME target assigned to the resource. Add a DNS CNAME record for `chat.example.com` pointing to that exact target. Do not guess the target.
-6. Complete Gcore's HTTPS certificate setup for the custom hostname and wait until the CDN resource is active and DNS is verified.
+6. Wait for DNS to propagate, then enable the Gcore-managed edge certificate:
+   ```bash
+   terraform apply -var="cdn_hostname=chat.example.com" -var="enable_edge_tls=true"
+   ```
+7. Wait until Gcore reports the certificate and CDN resource as active. The Terraform outputs show the resource ID and status.
 
-The Terraform example intentionally disables edge caching and allows the HTTP methods required by the gateway. It does not create or alter DNS records because DNS is managed by whichever DNS provider hosts your domain.
+The Terraform example intentionally disables edge caching and allows the HTTP methods required by the gateway. TLS is a deliberate two-stage setup: the first apply creates the CDN resource without HTTPS redirection; after its CNAME is live, the second apply requests a Gcore-managed certificate and enables HTTPS redirection. It does not create or alter DNS records because DNS is managed by whichever DNS provider hosts your domain.
 
 ## Connect the PWA
 
