@@ -67,6 +67,7 @@ public sealed class GatewayProxy(IHttpClientFactory clients, ProviderStore provi
                 if (header.Key.Equals("Host", StringComparison.OrdinalIgnoreCase) ||
                     header.Key.Equals("Authorization", StringComparison.OrdinalIgnoreCase) ||
                     header.Key.Equals("X-Api-Key", StringComparison.OrdinalIgnoreCase) ||
+                    header.Key.Equals("x-goog-api-key", StringComparison.OrdinalIgnoreCase) ||
                     header.Key.Equals("Content-Length", StringComparison.OrdinalIgnoreCase) ||
                     header.Key.StartsWith("Cf-", StringComparison.OrdinalIgnoreCase)) continue;
                 if (!request.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray()))
