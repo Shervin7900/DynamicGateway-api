@@ -80,7 +80,7 @@ resource "gcore_cdn_resource" "dynamicgateway" {
     }
 
     redirect_http_to_https {
-      enabled              = true
+      enabled = true
       value   = var.enable_edge_tls
     }
   }
