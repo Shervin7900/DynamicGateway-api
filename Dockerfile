@@ -8,6 +8,8 @@ RUN dotnet publish src/AiGateway/AiGateway.csproj -c Release -o /app/publish /p:
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 ENV ASPNETCORE_URLS=http://+:8080
+RUN apt-get update && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app/publish .
 RUN mkdir -p /app/data /app/keys && chown -R $APP_UID:$APP_UID /app
 USER $APP_UID
