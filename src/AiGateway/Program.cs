@@ -33,7 +33,7 @@ app.Use(async (context, next) =>
             return;
         }
     }
-    else if (!context.Request.Path.StartsWithSegments("/health") && !context.Request.Path.StartsWithSegments("/metrics"))
+    else if (context.Request.Path != "/" && !context.Request.Path.StartsWithSegments("/health") && !context.Request.Path.StartsWithSegments("/metrics"))
     {
         var expected = app.Configuration["Gateway:ClientApiKey"] ?? "";
         var supplied = context.Request.Headers["X-Api-Key"].ToString();
