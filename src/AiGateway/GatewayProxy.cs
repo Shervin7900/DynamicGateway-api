@@ -6,7 +6,7 @@ using System.Text.Json.Nodes;
 
 namespace AiGateway;
 
-public sealed class GatewayProxy(IHttpClientFactory clients, ProviderStore providers)
+public sealed class GatewayProxy(IHttpClientFactory clients, ProviderStore providers, ILogger<GatewayProxy> logger)
 {
     private readonly ConcurrentQueue<object> _usage = new();
 
@@ -114,10 +114,11 @@ public sealed class GatewayProxy(IHttpClientFactory clients, ProviderStore provi
         {
             watch.Stop();
             Track(protocol, "unresolved", model, 502, watch.ElapsedMilliseconds);
+            logger.LogError(ex, "Upstream gateway request failed for protocol {Protocol} and model {Model}", protocol, model);
             if (!context.Response.HasStarted)
             {
                 context.Response.StatusCode = 502;
-                await context.Response.WriteAsJsonAsync(new { error = new { message = "Upstream gateway request failed.", detail = ex.Message } });
+                await context.Response.WriteAsJsonAsync(new { error = new { message = "Upstream gateway request failed. Check the gateway logs for details." } });
             }
         }
     }
