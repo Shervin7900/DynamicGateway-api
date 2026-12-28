@@ -57,7 +57,7 @@ jobs:
             echo "::error::The CDN hostname must be the Gcore-assigned hostname, not the EthioDeploy hostname."
             exit 1
           fi
-          if [[ -z "$origin" || "$origin" == "dynamicgateway-api.ethiodeploy.app" || "$origin" == *.ethiodeploy.app ]]; then
+          if [[ -z "$origin" || "$origin" == "dynamicgateway-api.ethiodeploy.app" ]]; then
             echo "::error::Enter the direct EthioDeploy origin hostname/IP that bypasses its Cloudflare-fronted public URL. The public *.ethiodeploy.app URL can cause origin_bad_gateway."
             exit 1
           fi
