@@ -1,0 +1,71 @@
+terraform {
+  required_version = ">= 1.11.0"
+  required_providers {
+    gcore = {
+      source  = "G-Core/gcore"
+      version = "~> 0.34"
+    }
+  }
+}
+
+provider "gcore" {
+  permanent_api_token = var.gcore_api_token
+}
+
+variable "gcore_api_token" {
+  description = "Gcore API token. Supply via TF_VAR_gcore_api_token; never commit it."
+  type        = string
+  sensitive   = true
+}
+
+variable "cdn_hostname" {
+  description = "Custom hostname that will point to the Gcore CDN resource, e.g. chat.example.com."
+  type        = string
+}
+
+variable "origin_hostname" {
+  description = "Public HTTPS origin hostname for the deployed gateway."
+  type        = string
+  default     = "dynamicgateway-api.ethiodeploy.app"
+}
+
+variable "origin_host_header" {
+  description = "Host header expected by the origin. Usually the origin hostname."
+  type        = string
+  default     = "dynamicgateway-api.ethiodeploy.app"
+}
+
+resource "gcore_cdn_origingroup" "dynamicgateway" {
+  name     = "dynamicgateway-origin"
+  use_next = false
+
+  origin {
+    source              = var.origin_hostname
+    enabled             = true
+    host_header_override = var.origin_host_header
+  }
+}
+
+resource "gcore_cdn_resource" "dynamicgateway" {
+  cname           = var.cdn_hostname
+  origin_group    = gcore_cdn_origingroup.dynamicgateway.id
+  origin_protocol = "HTTPS"
+
+  options {
+    # Do not cache authenticated requests, agent outputs, or API responses.
+    edge_cache_settings {
+      enabled = false
+      value   = "0s"
+    }
+
+    allowed_http_methods {
+      enabled = true
+      value   = ["GET", "HEAD", "OPTIONS", "POST"]
+    }
+
+    redirect_http_to_https {
+      enabled = true
+      value   = true
+    }
+  }
+}
