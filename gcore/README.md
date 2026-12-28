@@ -74,7 +74,7 @@ A manual deployment workflow is available at `.github/workflows/deploy-gcore.yml
 1. In the GitHub repository, open **Settings → Secrets and variables → Actions**.
 2. Add a repository secret named `GCORE_API_TOKEN` containing a Gcore API token with CDN management permissions. Do not commit the token or paste it into chat.
 3. Open **Actions → deploy-gcore-cdn → Run workflow**.
-4. Enter `my-site-wxwyz728.gcorecdn.com` (or the exact Gcore-provided hostname assigned to your account). Keep **Enable edge TLS** off for the first deployment.
+4. Enter `my-site-wxwyz728.gcorecdn.com`, then supply the direct EthioDeploy origin hostname/IP from EthioDeploy support. Do not enter `dynamicgateway-api.ethiodeploy.app`. Set **Origin host header** to the value EthioDeploy specifies (default: `dynamicgateway-api.ethiodeploy.app`). Keep **Enable edge TLS** off for the shared Gcore hostname.
 5. After the workflow succeeds, confirm the Gcore-provided hostname is shown on the resource. No DNS record or second certificate-enablement run is needed for a Gcore-provided hostname. For custom domains, create the CNAME shown by Gcore and wait for DNS validation before enabling edge TLS.
 
 The workflow runs Terraform format/validation/plan/apply. It preserves Terraform state between workflow runs as a private-repository Actions artifact named `gcore-terraform-state` (90-day retention). Treat repository Actions artifacts as sensitive infrastructure data and restrict repository access accordingly. If the artifact expires or is deleted, do not run another apply until the state is restored or the existing CDN resources are imported, to avoid duplicate resources.
