@@ -9,7 +9,7 @@ A self-hosted .NET 10 API gateway for routing supported AI client protocols to p
 - Admin dashboard for provider registration and basic in-memory usage telemetry.
 - Provider API key encryption at rest using ASP.NET Core Data Protection.
 - Docker deployment with persistent provider-store and Data Protection volumes.
-- Model aliases and separate client/admin authentication secrets.
+- Model aliases, multiple per-agent client API keys via one JSON environment variable, and separate admin authentication.
 
 ## Quick start (Docker)
 1. Copy `.env.example` to `.env` and replace both secrets with long random values.
