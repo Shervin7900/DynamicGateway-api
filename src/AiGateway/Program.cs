@@ -1,13 +1,13 @@
 using System.Text;
 using System.Text.Json;
-using AiGateway;
+using AiGateway;\nusing AiGateway.Gcore;\nusing Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.DataProtection;
 using Prometheus;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDataProtection().SetApplicationName("AiGateway")
     .PersistKeysToFileSystem(new DirectoryInfo(builder.Configuration["Gateway:DataProtectionPath"] ?? "/app/keys"));
-builder.Services.AddSingleton<ProviderStore>();
+builder.Services.Configure<GcoreCdnOptions>(builder.Configuration.GetSection(GcoreCdnOptions.SectionName));\nbuilder.Services.AddSingleton<ProviderStore>();
 builder.Services.AddHttpClient("upstream").ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
 {
     PooledConnectionLifetime = TimeSpan.FromMinutes(10),
@@ -145,6 +145,18 @@ app.MapDelete("/admin/api/providers/{id}", async (string id, ProviderStore store
     return Results.NoContent();
 });
 app.MapGet("/admin/api/usage", (GatewayProxy proxy) => Results.Ok(proxy.RecentUsage()));
+app.MapGet("/admin/api/edge/gcore", (IOptions<GcoreCdnOptions> options) =>
+{
+    var gcore = options.Value;
+    return Results.Ok(new
+    {
+        gcore.Enabled,
+        gcore.CdnHostname,
+        Origin = new { gcore.Origin.Hostname, gcore.Origin.Protocol, gcore.Origin.HostHeader, gcore.Origin.VerifyTls },
+        Caching = new { gcore.Caching.CacheApiResponses, gcore.Caching.CacheStaticAssets, gcore.Caching.StaticAssetTtlSeconds, gcore.Caching.BypassPaths },
+        Security = new { gcore.Security.RedirectHttpToHttps, gcore.Security.RequireHttpsOrigin, gcore.Security.VerifyOriginTls }
+    });
+});
 
 var proxy = app.Services.GetRequiredService<GatewayProxy>();
 app.MapPost("/v1/chat/completions", (HttpContext c) => proxy.Forward(c, "openai"));
