@@ -27,6 +27,10 @@ Development defaults are intentionally marked as development-only. Never use the
 ## Client compatibility
 See [docs/CLIENTS.md](docs/CLIENTS.md). In short: Claude Code requires Anthropic Messages semantics; Codex custom providers should use Responses API; Gemini CLI compatibility depends on documented custom-endpoint support in the installed version; Antigravity is not claimed as compatible without an official documented integration.
 
+## Monitoring and logging
+
+The Docker Compose stack also starts Prometheus, Grafana, Seq, and Vector. Prometheus scrapes `/metrics`; Grafana includes a provisioned overview dashboard; Vector forwards Docker container logs to Seq. See [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md). Start the full stack with `cp .env.example .env`, edit the secrets, then `docker compose up -d --build`.
+
 ## Security and operations
 Read [docs/SECURITY.md](docs/SECURITY.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before deployment. This is a starter implementation, not yet a hardened multi-tenant billing gateway. It has no durable usage ledger, per-user quotas, cross-protocol translation, or production rate-limiting policy. Validate provider eligibility and terms; this gateway does not bypass them.
 
