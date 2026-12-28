@@ -12,7 +12,7 @@ Gcore CDN is configured in the Gcore control plane. The .NET classes in `src/AiG
 
 Create a **Standard CDN resource** in the Gcore Customer Portal.
 
-- **Custom CDN hostname:** use a domain you control, e.g. `chat.example.com`.
+- **Gcore-provided hostname:** use `my-site-wxwyz728.gcorecdn.com` if that exact hostname is assigned/available in your Gcore account. Select **Gcore domain** (not **Use your own domain**) when creating it. Gcore-provided hostnames need no DNS record. If the portal has not assigned this hostname, enter the prefix `my-site-wxwyz728` in the Gcore domain field and use the exact hostname Gcore displays.
 - **Origin:** `dynamicgateway-api.ethiodeploy.app` (or the direct origin hostname supplied by EthioDeploy, if available).
 - **Origin pull protocol:** HTTPS.
 - **Host header:** `dynamicgateway-api.ethiodeploy.app` when using the public EthioDeploy hostname. The origin must receive the hostname it expects.
@@ -35,20 +35,20 @@ The `main.tf` file uses the Gcore Terraform provider v0 configuration documented
    ```bash
    cd gcore
    terraform init
-   terraform plan -var="cdn_hostname=chat.example.com"
+   terraform plan -var="cdn_hostname=my-site-wxwyz728.gcorecdn.com"
    ```
 4. Apply only after reviewing the plan:
    ```bash
-   terraform apply -var="cdn_hostname=chat.example.com"
+   terraform apply -var="cdn_hostname=my-site-wxwyz728.gcorecdn.com"
    ```
-5. In the Gcore Portal, copy the CDN CNAME target assigned to the resource. Add a DNS CNAME record for `chat.example.com` pointing to that exact target. Do not guess the target.
-6. Wait for DNS to propagate, then enable the Gcore-managed edge certificate:
+5. For a Gcore-provided hostname, no DNS record is required. Confirm the hostname shown on the resource matches `my-site-wxwyz728.gcorecdn.com`. For a custom domain only, add the exact CNAME record shown by Gcore.
+6. For a Gcore-provided hostname, no DNS propagation step is needed. Enable the Gcore-managed edge certificate after confirming the hostname is assigned:
    ```bash
-   terraform apply -var="cdn_hostname=chat.example.com" -var="enable_edge_tls=true"
+   terraform apply -var="cdn_hostname=my-site-wxwyz728.gcorecdn.com" -var="enable_edge_tls=true"
    ```
 7. Wait until Gcore reports the certificate and CDN resource as active. The Terraform outputs show the resource ID and status.
 
-The Terraform example intentionally disables edge caching and allows the HTTP methods required by the gateway. TLS is a deliberate two-stage setup: the first apply creates the CDN resource without HTTPS redirection; after its CNAME is live, the second apply requests a Gcore-managed certificate and enables HTTPS redirection. It does not create or alter DNS records because DNS is managed by whichever DNS provider hosts your domain.
+The Terraform example intentionally disables edge caching and allows the HTTP methods required by the gateway. TLS is a deliberate two-stage setup: the first apply creates the CDN resource; the second requests a Gcore-managed certificate and enables HTTPS redirection. Gcore-provided shared hostnames do not require a DNS record. Custom domains require the DNS record shown by Gcore before certificate issuance.
 
 ## Connect the PWA
 
@@ -78,9 +78,9 @@ A manual deployment workflow is available at `.github/workflows/deploy-gcore.yml
 1. In the GitHub repository, open **Settings → Secrets and variables → Actions**.
 2. Add a repository secret named `GCORE_API_TOKEN` containing a Gcore API token with CDN management permissions. Do not commit the token or paste it into chat.
 3. Open **Actions → deploy-gcore-cdn → Run workflow**.
-4. Enter the custom CDN hostname you control, such as `chat.example.com`. Keep **Enable edge TLS** off for the first deployment.
-5. After the workflow succeeds, copy the CDN CNAME target from the workflow output or Gcore Portal and create that CNAME at your DNS provider.
-6. Once DNS points to Gcore and has propagated, run the workflow again with **Enable edge TLS** on.
+4. Enter `my-site-wxwyz728.gcorecdn.com` (or the exact Gcore-provided hostname assigned to your account). Keep **Enable edge TLS** off for the first deployment.
+5. After the workflow succeeds, confirm the Gcore-provided hostname is shown on the resource. No DNS record is needed for a Gcore-provided hostname. For custom domains, create the CNAME shown by Gcore.
+6. For the Gcore-provided hostname, run the workflow again with **Enable edge TLS** on after confirming the resource exists. For custom domains, wait until DNS points to Gcore and has propagated first.
 
 The workflow runs Terraform format/validation/plan/apply. It preserves Terraform state between workflow runs as a private-repository Actions artifact named `gcore-terraform-state` (90-day retention). Treat repository Actions artifacts as sensitive infrastructure data and restrict repository access accordingly. If the artifact expires or is deleted, do not run another apply until the state is restored or the existing CDN resources are imported, to avoid duplicate resources.
 
