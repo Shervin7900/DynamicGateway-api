@@ -32,6 +32,20 @@ public sealed class GatewayProxy(IHttpClientFactory clients, ProviderStore provi
                 try { json = JsonNode.Parse(body) as JsonObject; } catch { }
             }
             model = json?["model"]?.GetValue<string>() ?? "";
+            // Gemini carries its model in the URL path, not in the JSON request body.
+            if (protocol == "gemini")
+            {
+                const string geminiPrefix = "/v1beta/models/";
+                var requestPath = context.Request.Path.Value ?? "";
+                if (requestPath.StartsWith(geminiPrefix, StringComparison.Ordinal))
+                {
+                    var routeModel = requestPath[geminiPrefix.Length..]
+                        .Split(new[] { ':', '/' }, StringSplitOptions.RemoveEmptyEntries)
+                        .FirstOrDefault();
+                    if (!string.IsNullOrWhiteSpace(routeModel))
+                        model = routeModel;
+                }
+            }
             var match = await providers.FindForModel(model, protocol);
             if (match is null)
             {
