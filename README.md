@@ -24,7 +24,7 @@ dotnet run --project src/AiGateway
 ```
 Development defaults are intentionally marked as development-only. Never use them in production.
 
-## Client compatibility
+## PWA chat app\n\nAn installable browser chat app is served from `/`. See [docs/PWA_AND_CLOUDFLARE.md](docs/PWA_AND_CLOUDFLARE.md) for setup, model selection, and Cloudflare Access guidance.\n\n## Client compatibility
 See [docs/CLIENTS.md](docs/CLIENTS.md). In short: Claude Code requires Anthropic Messages semantics; Codex custom providers should use Responses API; Gemini CLI compatibility depends on documented custom-endpoint support in the installed version; Antigravity is not claimed as compatible without an official documented integration.
 
 ## Monitoring and logging
