@@ -36,6 +36,7 @@ app.Use(async (context, next) =>
     {
         var expected = app.Configuration["Gateway:ClientApiKey"] ?? "";
         var supplied = context.Request.Headers["X-Api-Key"].ToString();
+        if (string.IsNullOrEmpty(supplied)) supplied = context.Request.Headers["x-goog-api-key"].ToString();
         if (string.IsNullOrEmpty(supplied) && context.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
             supplied = context.Request.Headers.Authorization.ToString()[7..].Trim();
         if (string.IsNullOrWhiteSpace(expected) || !CryptographicEquals(expected, supplied))
