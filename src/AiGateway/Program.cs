@@ -15,6 +15,8 @@ builder.Services.AddHttpClient("upstream").ConfigurePrimaryHttpMessageHandler(()
 builder.Services.AddSingleton<GatewayProxy>();
 
 var app = builder.Build();
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.Use(async (context, next) =>
 {
     if (context.Request.Path.StartsWithSegments("/admin"))
