@@ -26,7 +26,7 @@ Development defaults are intentionally marked as development-only. Never use the
 
 ## PWA chat app
 
-An installable browser chat app is served from `/`. See [docs/PWA_AND_CLOUDFLARE.md](docs/PWA_AND_CLOUDFLARE.md) for setup, model selection, and Cloudflare Access guidance.
+An installable browser chat app is served from `/`. See [docs/PWA_AND_GCORE.md](docs/PWA_AND_GCORE.md) for setup, model selection, and Gcore routing.
 
 ## Client compatibility
 See [docs/CLIENTS.md](docs/CLIENTS.md). In short: Claude Code requires Anthropic Messages semantics; Codex custom providers should use Responses API; Gemini CLI compatibility depends on documented custom-endpoint support in the installed version; Antigravity is not claimed as compatible without an official documented integration.
@@ -35,9 +35,11 @@ See [docs/CLIENTS.md](docs/CLIENTS.md). In short: Claude Code requires Anthropic
 
 The Docker Compose stack also starts Prometheus, Grafana, Seq, and Vector. Prometheus scrapes `/metrics`; Grafana includes a provisioned overview dashboard; Vector forwards Docker container logs to Seq. See [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md). Start the full stack with `cp .env.example .env`, edit the secrets, then `docker compose up -d --build`.
 
-## Gcore CDN and Cloudflare
+## Gcore CDN
 
-Add and encrypt provider API keys in the Admin dashboard at `/admin`; configure OpenAI-compatible, Anthropic, and Gemini upstreams there. Provider examples, model aliases, secret handling, and the optional Cloudflare Tunnel setup are documented in [docs/PROVIDERS_AND_CLOUDFLARE.md](docs/PROVIDERS_AND_CLOUDFLARE.md). Gcore CDN reverse-proxy configuration, safe API cache rules, typed .NET options, and a Terraform example are documented in [gcore/README.md](gcore/README.md). For Cloudflare Tunnel, set `CLOUDFLARE_TUNNEL_TOKEN` in your local `.env` and start with `docker compose -f docker-compose.yml -f docker-compose.cloudflare.yml up -d --build`. Protect the hostname (especially `/admin`) with Cloudflare Access.
+Gcore is the intended public CDN/reverse-proxy front door. Provider examples, model aliases, secret handling, and Gcore routing are documented in [docs/PROVIDERS_AND_GCORE.md](docs/PROVIDERS_AND_GCORE.md). PWA setup and same-origin CDN usage are documented in [docs/PWA_AND_GCORE.md](docs/PWA_AND_GCORE.md). Gcore CDN provisioning, HTTPS, cache bypass, and Terraform automation are documented in [gcore/README.md](gcore/README.md).
+
+The public route is `Browser → Gcore CDN → direct EthioDeploy origin → DynamicGateway`. Do not use the Cloudflare-fronted `dynamicgateway-api.ethiodeploy.app` URL as the Gcore origin if it returns `origin_bad_gateway`; obtain the direct origin hostname/IP and required Host header from EthioDeploy first. The app is not considered Gcore-only until that direct origin is configured and verified.
 
 ## Security and operations
 Read [docs/SECURITY.md](docs/SECURITY.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before deployment. This is a starter implementation, not yet a hardened multi-tenant billing gateway. It has no durable usage ledger, per-user quotas, cross-protocol translation, or production rate-limiting policy. Validate provider eligibility and terms; this gateway does not bypass them.
