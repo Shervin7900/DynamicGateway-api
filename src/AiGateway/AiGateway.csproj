@@ -5,4 +5,4 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
-</Project>
+  <ItemGroup>\n    <PackageReference Include="prometheus-net.AspNetCore" Version="8.2.1" />\n  </ItemGroup>\n</Project>
