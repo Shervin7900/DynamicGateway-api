@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+.vs/
+.idea/
+.env
+src/AiGateway/data/
+src/AiGateway/keys/
+*.user
+*.suo

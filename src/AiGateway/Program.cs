@@ -1,0 +1,94 @@
+using System.Text;
+using AiGateway;
+using Microsoft.AspNetCore.DataProtection;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddDataProtection().SetApplicationName("AiGateway")
+    .PersistKeysToFileSystem(new DirectoryInfo(builder.Configuration["Gateway:DataProtectionPath"] ?? "/app/keys"));
+builder.Services.AddSingleton<ProviderStore>();
+builder.Services.AddHttpClient("upstream").ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+{
+    PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+    AutomaticDecompression = System.Net.DecompressionMethods.All
+});
+builder.Services.AddSingleton<GatewayProxy>();
+
+var app = builder.Build();
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/admin"))
+    {
+        if (context.Request.Path == "/admin" || context.Request.Path == "/admin/")
+        {
+            await next();
+            return;
+        }
+        var expected = app.Configuration["Gateway:AdminApiKey"] ?? "";
+        var supplied = context.Request.Headers["X-Admin-Key"].ToString();
+        if (string.IsNullOrWhiteSpace(expected) || !CryptographicEquals(expected, supplied))
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await context.Response.WriteAsync("Admin authentication required.");
+            return;
+        }
+    }
+    else if (!context.Request.Path.StartsWithSegments("/health"))
+    {
+        var expected = app.Configuration["Gateway:ClientApiKey"] ?? "";
+        var supplied = context.Request.Headers["X-Api-Key"].ToString();
+        if (string.IsNullOrEmpty(supplied) && context.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+            supplied = context.Request.Headers.Authorization.ToString()[7..].Trim();
+        if (string.IsNullOrWhiteSpace(expected) || !CryptographicEquals(expected, supplied))
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await context.Response.WriteAsync("A valid gateway API key is required.");
+            return;
+        }
+    }
+    await next();
+});
+
+app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "AiGateway" }));
+app.MapGet("/admin", async context =>
+{
+    context.Response.ContentType = "text/html; charset=utf-8";
+    await context.Response.SendFileAsync(Path.Combine(app.Environment.ContentRootPath, "wwwroot", "admin.html"));
+});
+app.MapGet("/admin/api/providers", (ProviderStore store) => Results.Ok(store.List()));
+app.MapPost("/admin/api/providers", async (ProviderInput input, ProviderStore store) =>
+{
+    if (string.IsNullOrWhiteSpace(input.Id) || string.IsNullOrWhiteSpace(input.Name) ||
+        string.IsNullOrWhiteSpace(input.BaseUrl) || !Uri.TryCreate(input.BaseUrl, UriKind.Absolute, out var uri) ||
+        (uri.Scheme != Uri.UriSchemeHttps && !app.Environment.IsDevelopment()))
+        return Results.BadRequest(new { error = "Provide id, name, and a valid HTTPS baseUrl (HTTP is allowed only in Development)." });
+    if (input.Protocol is not ("openai" or "anthropic" or "gemini"))
+        return Results.BadRequest(new { error = "protocol must be openai, anthropic, or gemini." });
+    if (string.IsNullOrWhiteSpace(input.ApiKey))
+        return Results.BadRequest(new { error = "apiKey is required when creating or updating a provider." });
+    await store.Upsert(input);
+    return Results.Ok(new { saved = true, id = input.Id });
+});
+app.MapDelete("/admin/api/providers/{id}", async (string id, ProviderStore store) =>
+{
+    await store.Delete(id);
+    return Results.NoContent();
+});
+app.MapGet("/admin/api/usage", (GatewayProxy proxy) => Results.Ok(proxy.RecentUsage()));
+
+var proxy = app.Services.GetRequiredService<GatewayProxy>();
+app.MapPost("/v1/chat/completions", (HttpContext c) => proxy.Forward(c, "openai"));
+app.MapPost("/v1/responses", (HttpContext c) => proxy.Forward(c, "openai"));
+app.MapMethods("/v1/messages", new[] { "POST" }, (HttpContext c) => proxy.Forward(c, "anthropic"));
+app.MapMethods("/v1beta/models/{**rest}", new[] { "GET", "POST" }, (HttpContext c) => proxy.Forward(c, "gemini"));
+app.MapFallback((HttpContext c) => Results.NotFound(new { error = "No gateway route for this path." }));
+
+app.Run();
+
+static bool CryptographicEquals(string expected, string supplied)
+{
+    var a = Encoding.UTF8.GetBytes(expected);
+    var b = Encoding.UTF8.GetBytes(supplied);
+    return a.Length == b.Length && System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(a, b);
+}
+
+public partial class Program { }

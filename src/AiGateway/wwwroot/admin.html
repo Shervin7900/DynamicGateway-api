@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AiGateway Admin</title>
+<style>
+:root{color-scheme:dark;font:15px system-ui;background:#10141c;color:#e8edf5}body{max-width:1050px;margin:40px auto;padding:0 20px}h1{margin-bottom:4px}p,small{color:#a8b3c4}.panel{background:#1a2230;border:1px solid #303c50;border-radius:12px;padding:20px;margin:18px 0}input,select,button{font:inherit;padding:10px;border-radius:7px;border:1px solid #42516a;background:#111925;color:#e8edf5}input{width:100%;box-sizing:border-box;margin:5px 0 12px}button{cursor:pointer;background:#315fba;border:0}button.danger{background:#873c48}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.provider{border-top:1px solid #344055;padding:14px 0;display:flex;justify-content:space-between;gap:10px;align-items:center}pre{white-space:pre-wrap;overflow-wrap:anywhere}@media(max-width:650px){.grid{grid-template-columns:1fr}}
+</style></head><body>
+<h1>AiGateway</h1><p>Hybrid provider gateway · administration</p>
+<section class="panel"><label>Admin API key (sent as X-Admin-Key)</label><input id="adminKey" type="password" autocomplete="off" placeholder="Enter Gateway:AdminApiKey"><button onclick="load()">Connect / refresh</button><span id="status"></span></section>
+<section class="panel"><h2>Add or update provider</h2><form id="providerForm">
+<div class="grid"><div><label>Provider ID</label><input name="id" required placeholder="anthropic-primary"></div><div><label>Display name</label><input name="name" required placeholder="Anthropic"></div></div>
+<label>Base URL (API root, no secret)</label><input name="baseUrl" required placeholder="https://api.anthropic.com">
+<div class="grid"><div><label>Protocol</label><select name="protocol"><option value="anthropic">Anthropic Messages</option><option value="openai">OpenAI-compatible</option><option value="gemini">Gemini REST</option></select></div><div><label>Provider API key</label><input name="apiKey" type="password" required autocomplete="new-password"></div></div>
+<label>Model aliases (JSON object, optional)</label><input name="modelAliases" placeholder='{"claude-sonnet":"claude-3-7-sonnet-latest"}'>
+<button type="submit">Save provider</button></form><small>Keys are encrypted at rest using ASP.NET Core Data Protection and never returned by the list endpoint.</small></section>
+<section class="panel"><h2>Configured providers</h2><div id="providers">Connect to load providers.</div></section>
+<section class="panel"><h2>Recent request telemetry</h2><button onclick="usage()">Refresh usage</button><pre id="usage">No data loaded.</pre></section>
+<script>
+const key=()=>document.querySelector('#adminKey').value;
+async function api(path,options={}){const r=await fetch(path,{...options,headers:{'X-Admin-Key':key(),'Content-Type':'application/json',...(options.headers||{})}});if(!r.ok)throw Error(await r.text());return r.status===204?null:r.json()}
+async function load(){try{const ps=await api('/admin/api/providers');document.querySelector('#providers').innerHTML=ps.map(p=>'<div class="provider"><div><b>'+esc(p.name)+'</b><br><small>'+esc(p.id)+' · '+esc(p.protocol)+' · '+esc(p.baseUrl)+'</small></div><button class="danger" onclick="removeProvider(\''+encodeURIComponent(p.id)+'\')">Delete</button></div>').join('')||'No providers configured.';document.querySelector('#status').textContent=' Connected.'}catch(e){document.querySelector('#status').textContent=' '+e.message}}
+async function removeProvider(id){if(!confirm('Delete this provider?'))return;try{await api('/admin/api/providers/'+id,{method:'DELETE'});load()}catch(e){alert(e.message)}}
+document.querySelector('#providerForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target);let aliases={};try{aliases=JSON.parse(f.get('modelAliases')||'{}')}catch{alert('Model aliases must be valid JSON');return}const payload={id:f.get('id'),name:f.get('name'),baseUrl:f.get('baseUrl'),protocol:f.get('protocol'),apiKey:f.get('apiKey'),enabled:true,modelAliases:aliases};try{await api('/admin/api/providers',{method:'POST',body:JSON.stringify(payload)});e.target.reset();load()}catch(err){alert(err.message)}});
+async function usage(){try{document.querySelector('#usage').textContent=JSON.stringify(await api('/admin/api/usage'),null,2)}catch(e){alert(e.message)}}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+</script></body></html>

@@ -1,3 +1,39 @@
 # AiGateway — Hybrid Edition
 
-A self-hosted .NET 10 API gateway for routing supported AI client protocols to provider APIs using credentials you are authorized to use. See the implementation, security notes, and deployment instructions below.
+A self-hosted .NET 10 API gateway for routing supported AI client protocols to provider APIs using credentials you are authorized to use.
+
+## Included
+- OpenAI-compatible Chat Completions and Responses pass-through routes.
+- Anthropic Messages pass-through route for compatible clients such as Claude Code.
+- Gemini REST generateContent route for clients that officially support custom API endpoints.
+- Admin dashboard for provider registration and basic in-memory usage telemetry.
+- Provider API key encryption at rest using ASP.NET Core Data Protection.
+- Docker deployment with persistent provider-store and Data Protection volumes.
+- Model aliases and separate client/admin authentication secrets.
+
+## Quick start (Docker)
+1. Copy `.env.example` to `.env` and replace both secrets with long random values.
+2. Run `docker compose up --build -d`.
+3. Open `http://localhost:8080/admin`; enter the admin secret.
+4. Add a provider using its official API base URL, protocol, and authorized API key.
+5. Configure your client to use `http://localhost:8080` and the gateway client key.
+
+For local development, install the .NET 10 SDK and run:
+```bash
+dotnet run --project src/AiGateway
+```
+Development defaults are intentionally marked as development-only. Never use them in production.
+
+## Client compatibility
+See [docs/CLIENTS.md](docs/CLIENTS.md). In short: Claude Code requires Anthropic Messages semantics; Codex custom providers should use Responses API; Gemini CLI compatibility depends on documented custom-endpoint support in the installed version; Antigravity is not claimed as compatible without an official documented integration.
+
+## Security and operations
+Read [docs/SECURITY.md](docs/SECURITY.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before deployment. This is a starter implementation, not yet a hardened multi-tenant billing gateway. It has no durable usage ledger, per-user quotas, cross-protocol translation, or production rate-limiting policy. Validate provider eligibility and terms; this gateway does not bypass them.
+
+## API routes
+- `POST /v1/chat/completions`
+- `POST /v1/responses`
+- `POST /v1/messages`
+- `POST /v1beta/models/{model}:generateContent` (and matching streamGenerateContent path)
+
+All client routes require a gateway key as Bearer auth or `X-Api-Key`. Admin API routes require `X-Admin-Key`.
