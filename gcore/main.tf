@@ -29,9 +29,8 @@ variable "origin_group_name" {
 }
 
 variable "origin_hostname" {
-  description = "Public HTTPS origin hostname for the deployed gateway."
+  description = "Direct, publicly reachable EthioDeploy origin hostname or IP, bypassing the Cloudflare-proxied public hostname."
   type        = string
-  default     = "dynamicgateway-api.ethiodeploy.app"
 }
 
 variable "origin_host_header" {
