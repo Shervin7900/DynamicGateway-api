@@ -48,6 +48,8 @@ public sealed class GatewayProxy(IHttpClientFactory clients, ProviderStore provi
             }
 
             var path = context.Request.Path.Value ?? "/";
+            if (protocol == "gemini" && provider.ModelAliases.TryGetValue(model, out var geminiModel))
+                path = path.Replace("/models/" + model + ":", "/models/" + geminiModel + ":", StringComparison.Ordinal);
             var query = context.Request.QueryString.Value ?? "";
             var baseUri = provider.BaseUrl.TrimEnd('/');
             var target = baseUri + path + query;
