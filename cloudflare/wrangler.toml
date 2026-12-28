@@ -1,7 +1,0 @@
-name = "dynamicgateway-optional-gcore-proxy"
-main = "worker.js"
-compatibility_date = "2026-12-28"
-
-[vars]
-# Optional Worker points to Gcore, not to EthioDeploy.
-GCORE_ORIGIN_URL = "https://my-site-wxwyz728.gcorecdn.com"
