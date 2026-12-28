@@ -1,6 +1,7 @@
 using System.Text;
 using AiGateway;
-using Microsoft.AspNetCore.DataProtection;\nusing Prometheus;
+using Microsoft.AspNetCore.DataProtection;
+using Prometheus;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDataProtection().SetApplicationName("AiGateway")
@@ -49,7 +50,9 @@ app.Use(async (context, next) =>
     await next();
 });
 
-app.UseHttpMetrics();\napp.MapMetrics("/metrics");\napp.MapGet("/health", () => Results.Ok(new { status = "ok", service = "AiGateway" }));
+app.UseHttpMetrics();
+app.MapMetrics("/metrics");
+app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "AiGateway" }));
 app.MapGet("/admin", async context =>
 {
     context.Response.ContentType = "text/html; charset=utf-8";
