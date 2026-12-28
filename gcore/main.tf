@@ -52,7 +52,6 @@ resource "gcore_cdn_sslcert" "dynamicgateway" {
   automated = true
 }
 
-
 resource "gcore_cdn_origingroup" "dynamicgateway" {
   name     = "dynamicgateway-origin"
   use_next = false
