@@ -54,8 +54,8 @@ resource "gcore_cdn_origingroup" "dynamicgateway" {
   use_next = false
 
   origin {
-    source              = var.origin_hostname
-    enabled             = true
+    source               = var.origin_hostname
+    enabled              = true
     host_header_override = var.origin_host_header
   }
 }
@@ -75,12 +75,12 @@ resource "gcore_cdn_resource" "dynamicgateway" {
     }
 
     allowed_http_methods {
-      enabled = true
+      enabled              = true
       value   = ["GET", "HEAD", "OPTIONS", "POST"]
     }
 
     redirect_http_to_https {
-      enabled = true
+      enabled              = true
       value   = var.enable_edge_tls
     }
   }
