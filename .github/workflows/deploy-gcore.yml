@@ -31,6 +31,15 @@ jobs:
       TF_VAR_cdn_hostname: ${{ inputs.cdn_hostname }}
       TF_VAR_enable_edge_tls: ${{ inputs.enable_edge_tls }}
     steps:
+      - name: Validate custom CDN hostname
+        shell: bash
+        run: |
+          hostname="${{ inputs.cdn_hostname }}"
+          if [[ "$hostname" == "dynamicgateway-api.ethiodeploy.app" || "$hostname" == *.ethiodeploy.app ]]; then
+            echo "::error::The EthioDeploy hostname is managed by EthioDeploy and cannot be pointed to Gcore by changing your DNS. Use a custom domain you control, or do not run Gcore CDN provisioning."
+            exit 1
+          fi
+
       - name: Check required secret
         shell: bash
         run: |
