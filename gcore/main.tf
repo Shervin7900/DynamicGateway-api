@@ -35,6 +35,18 @@ variable "origin_host_header" {
   default     = "dynamicgateway-api.ethiodeploy.app"
 }
 
+variable "enable_edge_tls" {
+  description = "Enable the Gcore-managed edge certificate after the CDN CNAME has been pointed to Gcore and DNS has propagated."
+  type        = bool
+  default     = false
+}
+
+resource "gcore_cdn_sslcert" "dynamicgateway" {
+  count     = var.enable_edge_tls ? 1 : 0
+  name      = "dynamicgateway-edge-tls"
+  automated = true
+}
+
 resource "gcore_cdn_origingroup" "dynamicgateway" {
   name     = "dynamicgateway-origin"
   use_next = false
@@ -50,6 +62,8 @@ resource "gcore_cdn_resource" "dynamicgateway" {
   cname           = var.cdn_hostname
   origin_group    = gcore_cdn_origingroup.dynamicgateway.id
   origin_protocol = "HTTPS"
+  ssl_enabled     = var.enable_edge_tls
+  ssl_data        = var.enable_edge_tls ? gcore_cdn_sslcert.dynamicgateway[0].id : null
 
   options {
     # Do not cache authenticated requests, agent outputs, or API responses.
@@ -65,7 +79,17 @@ resource "gcore_cdn_resource" "dynamicgateway" {
 
     redirect_http_to_https {
       enabled = true
-      value   = true
+      value   = var.enable_edge_tls
     }
   }
+}
+
+output "cdn_resource_id" {
+  description = "Gcore CDN resource ID."
+  value       = gcore_cdn_resource.dynamicgateway.id
+}
+
+output "cdn_resource_status" {
+  description = "Gcore CDN resource provisioning status."
+  value       = gcore_cdn_resource.dynamicgateway.status
 }
