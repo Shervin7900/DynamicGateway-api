@@ -31,6 +31,7 @@ jobs:
       TF_VAR_gcore_api_token: ${{ secrets.GCORE_API_TOKEN }}
       TF_VAR_cdn_hostname: ${{ inputs.cdn_hostname }}
       TF_VAR_origin_group_name: dynamicgateway-origin-${{ github.run_id }}-${{ github.run_attempt }}
+      GCORE_CDN_RESOURCE_ID: "2054096"
       TF_VAR_enable_edge_tls: ${{ inputs.enable_edge_tls }}
     steps:
       - name: Validate custom CDN hostname
@@ -72,6 +73,20 @@ jobs:
       - name: Initialize Terraform
         working-directory: gcore
         run: terraform init -input=false
+
+      - name: Import existing Gcore CDN resource
+        working-directory: gcore
+        shell: bash
+        run: |
+          if [[ "$TF_VAR_cdn_hostname" != "my-site-wxwyz728.gcorecdn.com" ]]; then
+            echo "::error::Resource ID 2054096 is reserved for my-site-wxwyz728.gcorecdn.com. Refusing to import it for a different hostname."
+            exit 1
+          fi
+          if terraform state show gcore_cdn_resource.dynamicgateway >/dev/null 2>&1; then
+            echo "CDN resource is already present in Terraform state."
+          else
+            terraform import -input=false gcore_cdn_resource.dynamicgateway "$GCORE_CDN_RESOURCE_ID"
+          fi
 
       - name: Validate Terraform
         working-directory: gcore
