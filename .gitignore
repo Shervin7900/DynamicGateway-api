@@ -3,7 +3,11 @@
 .vs/
 .idea/
 .env
+.env.*
+!.env.example
 src/AiGateway/data/
 src/AiGateway/keys/
+**/data/
+**/keys/
 *.user
 *.suo
