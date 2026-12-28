@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using AiGateway;
 using Microsoft.AspNetCore.DataProtection;
 using Prometheus;
@@ -37,16 +38,77 @@ app.Use(async (context, next) =>
     }
     else if (context.Request.Path != "/" && !context.Request.Path.StartsWithSegments("/health") && !context.Request.Path.StartsWithSegments("/metrics"))
     {
-        var expected = app.Configuration["Gateway:ClientApiKey"] ?? "";
         var supplied = context.Request.Headers["X-Api-Key"].ToString();
         if (string.IsNullOrEmpty(supplied)) supplied = context.Request.Headers["x-goog-api-key"].ToString();
         if (string.IsNullOrEmpty(supplied) && context.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
             supplied = context.Request.Headers.Authorization.ToString()[7..].Trim();
-        if (string.IsNullOrWhiteSpace(expected) || !CryptographicEquals(expected, supplied))
+
+        var legacyKey = app.Configuration["Gateway:ClientApiKey"] ?? "";
+        var keyConfig = app.Configuration["Gateway:ClientApiKeys"] ?? "";
+        Dictionary<string, string[]> keyPolicies;
+        try
+        {
+            keyPolicies = string.IsNullOrWhiteSpace(keyConfig)
+                ? new(StringComparer.Ordinal)
+                : JsonSerializer.Deserialize<Dictionary<string, string[]>>(keyConfig) ?? new(StringComparer.Ordinal);
+        }
+        catch (JsonException)
+        {
+            context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            await context.Response.WriteAsync("Gateway:ClientApiKeys must be a JSON object mapping API keys to arrays of allowed agent/model aliases.");
+            return;
+        }
+
+        string[]? allowedModels = null;
+        var keyIsValid = !string.IsNullOrWhiteSpace(legacyKey) && CryptographicEquals(legacyKey, supplied);
+        if (!keyIsValid)
+        {
+            foreach (var entry in keyPolicies)
+            {
+                if (CryptographicEquals(entry.Key, supplied))
+                {
+                    keyIsValid = true;
+                    allowedModels = entry.Value;
+                    break;
+                }
+            }
+        }
+
+        if (!keyIsValid)
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             await context.Response.WriteAsync("A valid gateway API key is required.");
             return;
+        }
+
+        if (allowedModels is not null && !allowedModels.Contains("*", StringComparer.Ordinal))
+        {
+            string? requestedModel = null;
+            if (context.Request.Path.StartsWithSegments("/v1beta/models"))
+            {
+                var remainder = context.Request.Path.Value?["/v1beta/models/".Length..] ?? "";
+                requestedModel = remainder.Split(':', '/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+            }
+            else if (context.Request.ContentLength != 0)
+            {
+                context.Request.EnableBuffering();
+                try
+                {
+                    using var body = await JsonDocument.ParseAsync(context.Request.Body);
+                    if (body.RootElement.TryGetProperty("model", out var modelElement) && modelElement.ValueKind == JsonValueKind.String)
+                        requestedModel = modelElement.GetString();
+                }
+                catch (JsonException) { }
+                finally { context.Request.Body.Position = 0; }
+            }
+
+            if (string.IsNullOrWhiteSpace(requestedModel) ||
+                !allowedModels.Contains(requestedModel, StringComparer.OrdinalIgnoreCase))
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await context.Response.WriteAsync("This API key is not permitted to use the requested agent/model.");
+                return;
+            }
         }
     }
     await next();
