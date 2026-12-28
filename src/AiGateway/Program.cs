@@ -48,14 +48,12 @@ app.Use(async (context, next) =>
         Dictionary<string, string[]> keyPolicies;
         try
         {
-            keyPolicies = string.IsNullOrWhiteSpace(keyConfig)
-                ? new(StringComparer.Ordinal)
-                : JsonSerializer.Deserialize<Dictionary<string, string[]>>(keyConfig) ?? new(StringComparer.Ordinal);
+            keyPolicies = ParseClientApiKeys(keyConfig);
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or FormatException)
         {
             context.Response.StatusCode = StatusCodes.Status500InternalServerError;
-            await context.Response.WriteAsync("Gateway:ClientApiKeys must be a JSON object mapping API keys to arrays of allowed agent/model aliases.");
+            await context.Response.WriteAsync("Invalid Gateway:ClientApiKeys. Use either JSON or plain text entries in the format key=agent-alias;key=agent-alias;key=*.");
             return;
         }
 
@@ -162,6 +160,36 @@ static bool CryptographicEquals(string expected, string supplied)
     var a = Encoding.UTF8.GetBytes(expected);
     var b = Encoding.UTF8.GetBytes(supplied);
     return a.Length == b.Length && System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(a, b);
+}
+
+
+static Dictionary<string, string[]> ParseClientApiKeys(string configuration)
+{
+    var result = new Dictionary<string, string[]>(StringComparer.Ordinal);
+    if (string.IsNullOrWhiteSpace(configuration))
+        return result;
+
+    var trimmed = configuration.Trim();
+    if (trimmed.StartsWith("{", StringComparison.Ordinal))
+        return JsonSerializer.Deserialize<Dictionary<string, string[]>>(trimmed)
+            ?? new Dictionary<string, string[]>(StringComparer.Ordinal);
+
+    foreach (var item in trimmed.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+    {
+        var separator = item.IndexOf('=');
+        if (separator <= 0 || separator == item.Length - 1)
+            throw new FormatException("Each entry must be key=alias.");
+
+        var key = item[..separator].Trim();
+        var aliases = item[(separator + 1)..]
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (key.Length == 0 || aliases.Length == 0 || aliases.Any(string.IsNullOrWhiteSpace))
+            throw new FormatException("Each entry must contain a key and at least one alias.");
+        if (!result.TryAdd(key, aliases))
+            throw new FormatException("Duplicate API key entry.");
+    }
+
+    return result;
 }
 
 public partial class Program { }
