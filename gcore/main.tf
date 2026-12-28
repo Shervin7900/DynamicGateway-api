@@ -52,7 +52,6 @@ resource "gcore_cdn_sslcert" "dynamicgateway" {
   automated = true
 }
 
-resource "gcore_cdn_client_config" "account" {}
 
 resource "gcore_cdn_origingroup" "dynamicgateway" {
   name     = "dynamicgateway-origin"
@@ -102,7 +101,3 @@ output "cdn_resource_status" {
   value       = gcore_cdn_resource.dynamicgateway.status
 }
 
-output "cdn_account_cname" {
-  description = "Account-level Gcore CNAME target. Point your custom hostname to this DNS target."
-  value       = gcore_cdn_client_config.account.cname
-}
