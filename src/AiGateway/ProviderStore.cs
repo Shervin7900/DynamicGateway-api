@@ -36,7 +36,7 @@ public sealed class ProviderStore
         finally { _gate.Release(); }
     }
 
-    public async Task<(StoredProvider Provider, string ApiKey)?> FindForModel(string model, string protocol)
+    internal async Task<(StoredProvider Provider, string ApiKey)?> FindForModel(string model, string protocol)
     {
         await _gate.WaitAsync();
         try
