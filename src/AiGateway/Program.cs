@@ -54,7 +54,11 @@ app.Use(async (context, next) =>
 
 app.UseHttpMetrics();
 app.MapMetrics("/metrics");
-app.MapGet("/", () => Results.Ok(new { status = "ok", service = "AiGateway" }));
+app.MapGet("/", async context =>
+{
+    context.Response.ContentType = "text/html; charset=utf-8";
+    await context.Response.SendFileAsync(Path.Combine(app.Environment.ContentRootPath, "wwwroot", "index.html"));
+});
 app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "AiGateway" }));
 app.MapGet("/admin", async context =>
 {
