@@ -31,7 +31,7 @@ The intended public route is:
 
 `Browser / PWA → Gcore CDN → direct EthioDeploy origin → DynamicGateway`
 
-The PWA must be opened using the Gcore hostname for same-origin requests to use Gcore. Do not put a Cloudflare Worker URL in the optional Edge Proxy / CDN URL setting.
+The PWA should be opened using the Gcore hostname for same-origin requests to use Gcore. Leave the optional Edge Proxy / CDN URL blank. An optional Cloudflare Worker wrapper is documented in `cloudflare/README.md`; if deliberately deployed, it must forward to Gcore. It is not used by the default deployment or Gcore integration.
 
 **Important:** the old public origin `dynamicgateway-api.ethiodeploy.app` currently returns a Cloudflare `origin_bad_gateway` response when Gcore fetches it. That means it is not a direct origin. Ask EthioDeploy support for the direct, publicly reachable origin hostname or IP for this deployment, and the required Host header. Use that endpoint as the Gcore origin. Do not guess an IP or use the public Cloudflare-fronted hostname as the origin.
 
