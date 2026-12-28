@@ -1,6 +1,6 @@
 # Gcore CDN reverse proxy
 
-Gcore is the intended public CDN/reverse-proxy front door for DynamicGateway. Cloudflare Worker and Tunnel integrations have been removed from this project.
+Gcore is the intended public CDN/reverse-proxy front door for DynamicGateway. An optional Cloudflare Worker compatibility wrapper is retained under `cloudflare/`; it is not deployed by default or used by the Gcore integration, and if deliberately enabled it forwards to Gcore.
 
 ## Architecture
 
