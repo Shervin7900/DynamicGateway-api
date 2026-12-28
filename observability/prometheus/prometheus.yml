@@ -6,4 +6,4 @@ scrape_configs:
   - job_name: aigateway
     metrics_path: /metrics
     static_configs:
-      - targets: ["aigateway:8080"]
+      - targets: ["aigateway:3000"]
