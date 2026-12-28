@@ -31,6 +31,10 @@ See [docs/CLIENTS.md](docs/CLIENTS.md). In short: Claude Code requires Anthropic
 
 The Docker Compose stack also starts Prometheus, Grafana, Seq, and Vector. Prometheus scrapes `/metrics`; Grafana includes a provisioned overview dashboard; Vector forwards Docker container logs to Seq. See [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md). Start the full stack with `cp .env.example .env`, edit the secrets, then `docker compose up -d --build`.
 
+## Provider keys and Cloudflare
+
+Add and encrypt provider API keys in the Admin dashboard at `/admin`; configure OpenAI-compatible, Anthropic, and Gemini upstreams there. Provider examples, model aliases, secret handling, and Cloudflare Tunnel setup are documented in [docs/PROVIDERS_AND_CLOUDFLARE.md](docs/PROVIDERS_AND_CLOUDFLARE.md). For Cloudflare Tunnel, set `CLOUDFLARE_TUNNEL_TOKEN` in your local `.env` and start with `docker compose -f docker-compose.yml -f docker-compose.cloudflare.yml up -d --build`. Protect the hostname (especially `/admin`) with Cloudflare Access.
+
 ## Security and operations
 Read [docs/SECURITY.md](docs/SECURITY.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before deployment. This is a starter implementation, not yet a hardened multi-tenant billing gateway. It has no durable usage ledger, per-user quotas, cross-protocol translation, or production rate-limiting policy. Validate provider eligibility and terms; this gateway does not bypass them.
 
