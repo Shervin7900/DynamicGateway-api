@@ -4,8 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       cdn_hostname:
-        description: "Custom hostname for Gcore CDN, e.g. chat.example.com"
+        description: "Gcore-provided shared hostname, e.g. my-site-wxwyz728.gcorecdn.com"
         required: true
+        default: "my-site-wxwyz728.gcorecdn.com"
         type: string
       enable_edge_tls:
         description: "Enable after the hostname CNAME points to Gcore and DNS has propagated"
