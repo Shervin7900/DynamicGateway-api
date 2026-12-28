@@ -1,0 +1,39 @@
+data_dir: /var/lib/vector
+
+sources:
+  docker:
+    type: docker_logs
+    docker_host: unix:///var/run/docker.sock
+
+transforms:
+  to_clef:
+    type: remap
+    inputs: [docker]
+    source: |
+      msg = to_string(.message) ?? encode_json(.)
+      ts = to_string(.timestamp) ?? to_string(now())
+      container = to_string(.container_name) ?? "docker"
+      . = {
+        "@t": ts,
+        "@m": msg,
+        "@l": "Information",
+        "Container": container,
+        "Service": "AiGatewayStack"
+      }
+
+sinks:
+  seq:
+    type: http
+    inputs: [to_clef]
+    uri: http://seq:5341/ingest/clef
+    method: post
+    encoding:
+      codec: json
+    framing:
+      method: newline_delimited
+    request:
+      headers:
+        Content-Type: application/vnd.serilog.clef
+    batch:
+      max_events: 100
+      timeout_secs: 1
