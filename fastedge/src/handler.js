@@ -10,10 +10,14 @@ const ROUTES = {
   anthropic: new Set(["/v1/messages", "/v1/messages/count_tokens"]),
 };
 
+let environmentReader = name => globalThis.process?.env?.[name] ?? "";
+
+export function setEnvironmentReader(reader) {
+  environmentReader = reader;
+}
+
 function env(name) {
-  // FastEdge app environment values and Secret parameters are configured in the
-  // Gcore application settings. Never embed provider credentials in the binary.
-  return globalThis.process?.env?.[name] ?? "";
+  return environmentReader(name) ?? "";
 }
 
 function json(value, status = 200, headers = {}) {
