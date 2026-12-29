@@ -1,43 +1,83 @@
-# DynamicGateway on Gcore FastEdge
+# DynamicGateway — Gcore FastEdge + CDN
 
-This directory is the FastEdge-native runtime. It is separate from the existing ASP.NET Core implementation because FastEdge HTTP apps are WebAssembly applications built with Gcore's supported JavaScript or Rust toolchain.
+This is the Gcore-native edge build of DynamicGateway. It runs as a **Modern HTTP (WASI P2) FastEdge application** and serves the existing PWA from assets embedded in the WebAssembly binary. The Gcore CDN can use the FastEdge HTTP application as its origin. No non-Gcore host is required for this deployment model.
 
-## Current state
+## Included
 
-- `GET /` and `GET /health` return a runtime health document.
-- `GET /v1/models` returns an empty model list until a provider adapter is configured.
-- The existing chat endpoints return an explicit `503 configuration_error`. They do not pretend that AI requests are working.
-- No third-party hosting or origin is used by this runtime.
+- Existing PWA: `/`, `/index.html`, `/manifest.webmanifest`, `/sw.js`, and `/icon.svg`.
+- `GET /health`: runtime/provider configuration health.
+- `GET /v1/models`: configured model IDs from `GATEWAY_MODELS`.
+- OpenAI-compatible `POST /v1/chat/completions` and `POST /v1/responses`.
+- Anthropic `POST /v1/messages` and `POST /v1/messages/count_tokens`.
+- Gemini `POST /v1beta/models/{model}:generateContent` and `streamGenerateContent`.
+- Upstream response bodies are passed through as streams; SSE is not buffered by the application.
 
-## Build
+This is a **single-key-per-provider edge gateway**, not a feature-complete port of the ASP.NET app. The old local JSON provider store, provider admin UI/API, per-provider model aliases, usage dashboard, and per-client model policies are not included. Configure provider credentials in Gcore FastEdge instead.
+
+## Configure secrets in Gcore
+
+Create a Modern HTTP application in the Gcore FastEdge portal from the built WASM binary. In the application's Environment variables / Secrets settings, define these names. Store sensitive values as Gcore application secrets, not plain variables.
+
+| Name | Required | Purpose |
+| --- | --- | --- |
+| `GATEWAY_CLIENT_API_KEY` | Yes | Client key accepted as Bearer, `x-api-key`, or `x-goog-api-key` |
+| `OPENAI_API_KEY` | Optional | OpenAI-compatible upstream key |
+| `OPENAI_BASE_URL` | Optional | HTTPS host/base URL; defaults to `https://api.openai.com` |
+| `ANTHROPIC_API_KEY` | Optional | Anthropic upstream key |
+| `ANTHROPIC_BASE_URL` | Optional | HTTPS host/base URL; defaults to `https://api.anthropic.com` |
+| `GEMINI_API_KEY` | Optional | Gemini upstream key |
+| `GEMINI_BASE_URL` | Optional | HTTPS host; defaults to `https://generativelanguage.googleapis.com` |
+| `GATEWAY_MODELS` | Optional | Comma-separated model IDs returned by `GET /v1/models` |
+
+The app reads values with the official SDK `getEnv()` binding. Never put API keys in source code, GitHub commits, PWA JavaScript, or the WASM binary.
+
+## Build and test
 
 Requires Node.js 22+.
 
 ```sh
 cd fastedge
 npm install
+npm test
 npm run build
 ```
 
-The output is `dist/dynamicgateway.wasm`. Upload this binary as a **Modern HTTP (WASI P2)** application in Gcore FastEdge. Gcore's JavaScript SDK uses the Fetch event model and compiles the handler to WebAssembly.
+The build generates the PWA asset manifest and produces `dist/dynamicgateway.wasm`. Upload it as a **Modern HTTP / WASI P2** application.
 
-## Important migration work still required
+## Request examples
 
-The original .NET app stores provider credentials and configuration in a local JSON file protected by ASP.NET Data Protection. That storage model cannot be copied to stateless FastEdge. Before enabling AI routes, the runtime needs:
+```sh
+curl https://YOUR-FASTEDGE-APP/health
 
-1. A provider configuration adapter backed by Gcore FastEdge Secrets Manager / Edge Storage (never commit API keys or compile them into the WASM binary).
-2. A tested outbound HTTP adapter for each provider.
-3. Request-size limits, authentication, CORS policy, and per-client rate limits.
-4. Explicit handling for upstream timeout and response-size limits.
+curl https://YOUR-FASTEDGE-APP/v1/chat/completions \
+  -H "Authorization: Bearer $GATEWAY_CLIENT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"gpt-4.1-mini","messages":[{"role":"user","content":"Hello"}],"stream":true}'
+```
 
-The FastEdge PAYG execution allowance is 1 second per request. Full AI completions and long-lived streaming responses are not promised by this design; upstream inference commonly exceeds that execution window. Do not route production chat traffic to this app until the provider adapter and live tests pass.
+Use the same gateway key for the PWA's API-key setting. The app never forwards the client key upstream; it replaces it with the provider key configured in FastEdge Secrets.
 
-## CDN
+## Operational limits and safety
 
-Keep the existing Gcore CDN resource. Attach a CDN Proxy-Wasm app only for edge request/response transformations that are supported by the CDN plan. The HTTP app above is a separate FastEdge app and is not automatically attached to the CDN. Configure the CDN origin and cache rules in the Gcore resource itself; do not point it at a non-Gcore hosting service.
+- Request bodies are buffered and limited to 4 MiB. Responses are returned as a stream.
+- Provider base URLs must use HTTPS. Redirects are not followed.
+- All API responses use `Cache-Control: no-store`; do not cache AI API paths in the CDN.
+- CORS currently allows any origin. Restrict it in code before exposing a private deployment to browsers.
+- The PAYG plan allows 1 second of wall-clock execution per call and 128 MiB memory. Some accounts still on the legacy Free plan have a 100 ms runtime. A platform execution cap can terminate a slow upstream call or a long SSE stream even though this handler streams the response body. This is therefore suitable for short/fast responses and edge routing, **not a guarantee of reliable long-form AI chat or streaming**.
+- The app does not implement per-client rate limiting, persistent provider management, usage analytics, or admin endpoints.
+- Do not route production traffic to it until it has been built, deployed, and tested against the actual FastEdge account and provider credentials.
 
-## Official references
+## CDN wiring
+
+Use the deployed FastEdge HTTP app as the Gcore CDN origin for the PWA/API hostname. Keep API paths uncached (the app returns `no-store`). Cache only static PWA assets if desired. Do not point the CDN at EthioDeploy, Cloud Run, Cloudflare, a VPS, or another non-Gcore origin.
+
+The existing Terraform in `../gcore` still describes the previous origin configuration and must not be applied unchanged for this edge-only architecture. Updating a live CDN resource requires your Gcore account access and a reviewed origin change.
+
+## Official Gcore references
 
 - [FastEdge JavaScript setup](https://gcore.mintlify.app/fastedge/getting-started/setup-javascript)
-- [FastEdge overview and app types](https://gcore.mintlify.app/fastedge/getting-started)
-- [FastEdge troubleshooting and runtime limits](https://gcore.mintlify.app/fastedge/troubleshooting)
+- [FastEdge JavaScript environment variables](https://g-core.github.io/FastEdge-sdk-js/reference/fastedge/env/)
+- [FastEdge Secrets Manager](https://docs.gcore.com/fastedge/secrets-manager/manage-secrets)
+- [Create and manage FastEdge applications](https://docs.gcore.com/fastedge/getting-started/create-fastedge-apps)
+- [Gcore CDN + FastEdge integration](https://docs.gcore.com/cdn/integrations/integrate-cdn-with-fastedge)
+- [FastEdge packages and execution limits](https://docs.gcore.com/fastedge/fastedge-packages)
