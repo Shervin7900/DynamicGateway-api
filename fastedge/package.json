@@ -1,0 +1,12 @@
+{
+  "name": "dynamicgateway-fastedge",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "fastedge-build --input src/index.js --output dist/dynamicgateway.wasm",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@gcoredev/fastedge-sdk-js": "^2.5.2"
+  }
+}
