@@ -188,7 +188,7 @@ export async function handle(request) {
         anthropic: Boolean(env("ANTHROPIC_API_KEY")),
         gemini: Boolean(env("GEMINI_API_KEY")),
       },
-      limits: { requestBodyBytes: 4 * 1024 * 1024, upstreamHeadersMs: 850 },
+      limits: { requestBodyBytes: 4 * 1024 * 1024, responseMode: "stream" },
     });
   }
 
