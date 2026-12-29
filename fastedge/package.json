@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "mkdir -p dist && fastedge-build --input src/index.js --output dist/dynamicgateway.wasm",
+    "build": "mkdir -p dist && fastedge-assets ./public ./src/static-assets.js && fastedge-build --input src/index.js --output dist/dynamicgateway.wasm",
     "test": "node --test"
   },
   "devDependencies": {
