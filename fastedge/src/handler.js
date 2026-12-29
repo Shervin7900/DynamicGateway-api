@@ -115,7 +115,8 @@ async function proxy(request, url, protocol, apiKey, baseUrl) {
   const path = incoming.pathname;
   const allowed = protocol === "gemini"
     ? /^\/v1beta\/models\/[A-Za-z0-9._-]+:(generateContent|streamGenerateContent)$/u.test(path)
-    : ROUTES[protocol]?.has(path);
+    : ROUTES[protocol]?.has(path) ||
+      (protocol === "openai" && /^\/v1\/responses\/resp_[A-Za-z0-9_-]+$/u.test(path));
   if (!allowed) return json({ error: { type: "not_found", message: "Unsupported provider route." } }, 404);
 
   const basePath = new URL(base).pathname.replace(/\/$/u, "");
@@ -222,7 +223,10 @@ export async function handle(request) {
     return json({ object: "list", data: models.map(id => ({ id, object: "model", owned_by: "configured-provider" })) });
   }
 
-  if (method === "POST" && ROUTES.openai.has(url.pathname)) {
+  if (
+    (method === "POST" && ROUTES.openai.has(url.pathname)) ||
+    (method === "GET" && /^\/v1\/responses\/resp_[A-Za-z0-9_-]+$/u.test(url.pathname))
+  ) {
     const key = env("OPENAI_API_KEY");
     if (!key) return json({ error: { type: "configuration_error", message: "Set OPENAI_API_KEY in Gcore FastEdge application secrets." } }, 503);
     return proxy(request, url, "openai", key, env("OPENAI_BASE_URL") || "https://api.openai.com");
