@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       app_id:
-        description: "Existing FastEdge Modern HTTP app ID (leave blank to create a new draft app)"
+        description: "Optional existing app ID; leave blank to find dynamicgateway-api automatically"
         required: false
         type: string
 
@@ -72,11 +72,32 @@ jobs:
             exit 1
           fi
           if [[ "$binary_status" != "1" ]]; then
-            echo "::error::Gcore binary processing did not complete successfully (status=$binary_status). Response: $binary_response"
+            echo "::error::Gcore binary processing did not complete successfully (status=$binary_status)."
             exit 1
           fi
 
           echo "Uploaded binary ID: $binary_id (wasi-http)"
+
+          if [[ -z "${FASTEDGE_APP_ID:-}" ]]; then
+            echo "Looking up existing FastEdge app named dynamicgateway-api..."
+            apps_response="$(curl --silent --show-error --fail-with-body --get \
+              --url "https://api.gcore.com/fastedge/v1/apps" \
+              --header "Authorization: APIKey ${GCORE_API_KEY}" \
+              --data-urlencode "name=dynamicgateway-api" \
+              --data-urlencode "api_type=wasi-http" \
+              --data-urlencode "limit=1000")"
+
+            match_count="$(jq '[.apps[]? | select(.name == "dynamicgateway-api")] | length' <<< "$apps_response")"
+            if [[ "$match_count" == "1" ]]; then
+              FASTEDGE_APP_ID="$(jq -er '.apps[] | select(.name == "dynamicgateway-api") | .id' <<< "$apps_response")"
+              echo "Found existing FastEdge application ID: $FASTEDGE_APP_ID"
+            elif [[ "$match_count" == "0" ]]; then
+              echo "No existing dynamicgateway-api app found; creating a new inactive draft."
+            else
+              echo "::error::Found multiple dynamicgateway-api apps. Set app_id manually to choose the correct one."
+              exit 1
+            fi
+          fi
 
           if [[ -n "${FASTEDGE_APP_ID:-}" ]]; then
             if [[ ! "$FASTEDGE_APP_ID" =~ ^[0-9]+$ ]]; then
@@ -97,7 +118,7 @@ jobs:
               --url "https://api.gcore.com/fastedge/v1/apps" \
               --header "Authorization: APIKey ${GCORE_API_KEY}" \
               --header "Content-Type: application/json" \
-              --data "$(jq -cn --arg name "dynamicgateway-api" --argjson binary "$binary_id" '{name: $name, binary: $binary, status: 0, comment: "DynamicGateway Modern HTTP API (WASI P2)" }')")"
+              --data "$(jq -cn --arg name "dynamicgateway-api" --argjson binary "$binary_id" '{name: $name, binary: $binary, status: 0, comment: "DynamicGateway Modern HTTP API (WASI P2)"}')")"
             echo "Created a new FastEdge application in draft/inactive status."
           fi
 
@@ -112,4 +133,6 @@ jobs:
           if [[ -n "$app_url" ]]; then
             echo "FastEdge app URL: $app_url"
           fi
-          echo "::notice::First-time apps are created inactive (status 0). Add the required application secrets and activate the app in Gcore before sending traffic."
+          if [[ "$app_status" == "0" ]]; then
+            echo "::notice::The app is inactive. Add required application secrets and activate it in Gcore before sending traffic."
+          fi
