@@ -228,7 +228,7 @@ export async function handle(request) {
     if (!upstreamBase) return json({ error: { type: "configuration_error", message: "Invalid HTTPS Gemini base URL." } }, 503);
     const rewritten = new URL(request.url);
     rewritten.pathname = `/v1beta/models/${geminiMatch[1]}:${geminiMatch[2]}`;
-    return proxy(new Request(rewritten, request), rewritten, "gemini", key, upstreamBase);
+    return proxy(request, rewritten, "gemini", key, upstreamBase);
   }
 
   return json({ error: { type: "not_found", message: "Route not found." } }, 404);
