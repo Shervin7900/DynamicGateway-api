@@ -79,6 +79,43 @@ test("OpenAI request forwards to the configured HTTPS provider and streams respo
   assert.equal(captured.options.headers.get("authorization"), "Bearer provider-secret");
 });
 
+
+test("OpenAI background response can be retrieved through the gateway", async () => {
+  setEnv({
+    GATEWAY_CLIENT_API_KEY: "client-secret",
+    OPENAI_API_KEY: "provider-secret",
+    OPENAI_BASE_URL: "https://api.openai.com/v1",
+  });
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url: String(url), options });
+    if (String(url) === "https://api.openai.com/v1/responses") {
+      return Response.json({ id: "resp_test_123", status: "in_progress" });
+    }
+    return Response.json({ id: "resp_test_123", status: "completed" });
+  };
+
+  const create = await handle(new Request("https://edge.example/v1/responses", {
+    method: "POST",
+    headers: {
+      authorization: "Bearer client-secret",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ model: "gpt-4o-mini", input: "hello", background: true }),
+  }));
+  assert.equal(create.status, 200);
+  assert.equal((await create.json()).status, "in_progress");
+
+  const poll = await handle(new Request("https://edge.example/v1/responses/resp_test_123", {
+    headers: { authorization: "Bearer client-secret" },
+  }));
+  assert.equal(poll.status, 200);
+  assert.equal((await poll.json()).status, "completed");
+  assert.equal(calls[1].url, "https://api.openai.com/v1/responses/resp_test_123");
+  assert.equal(calls[1].options.method, "GET");
+  assert.equal(calls[1].options.headers.get("authorization"), "Bearer provider-secret");
+});
+
 test("Anthropic adapter sets x-api-key and the required version", async () => {
   setEnv({
     GATEWAY_CLIENT_API_KEY: "client-secret",
