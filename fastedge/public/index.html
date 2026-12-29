@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#10131b"><meta name="description" content="Private AI chat powered by your DynamicGateway">
+<meta name="theme-color" content="#f1f9fd"><meta name="description" content="Private AI chat powered by your DynamicGateway">
 <link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg" type="image/svg+xml">
 <title>DynamicGateway Chat</title>
 <style>
@@ -89,6 +89,59 @@ body{background:#f7f9fd;color:#1d2939}
 .composer{border-color:#d5dfed;box-shadow:0 8px 28px rgba(34,57,104,.08)}
 .send,.primary{background:#4263d5}
 .dialog{background:#fff;color:#1d2939}
+
+
+/* Sky-blue + fresh green palette with deep navy text and crisp white surfaces */
+:root{
+ color-scheme:light;
+ --bg:#f1f9fd;
+ --panel:#ffffff;
+ --panel2:#e6f5fb;
+ --line:#d4e7f0;
+ --text:#102f4a;
+ --muted:#5d778c;
+ --accent:#38a9e8;
+ --accent2:#20a879;
+}
+body{background:linear-gradient(145deg,#f7fcff 0%,#eaf6fb 58%,#effaf5 100%);color:#102f4a}
+.side{background:#fff;border-right:1px solid #dcebf1;box-shadow:8px 0 28px rgba(16,58,82,.035)}
+.brand,.top strong,.welcome h1,.dialog h2{color:#103653}
+.new{background:#e8f7fd;border:1px solid #cdebf7;color:#126b9b}
+.new:hover{background:#d9f1fb}
+.history button{color:#59758a}
+.history button.active,.history button:hover{background:#e6f5fb;color:#145b83}
+.top{background:rgba(255,255,255,.9);border-bottom-color:#dcebf1}
+.secondary{background:#fff;border-color:#d7e8ef;color:#214b66}
+.secondary:hover{background:#eef9fd;border-color:#b9e1f0}
+.feed{scrollbar-color:#c4dfe9 transparent}
+.welcome p{color:#5d778c}
+.welcome .hint{background:#fff;border-color:#d9ebf2;color:#55748a}
+.avatar{background:#dff3fb;color:#0879ae}
+.msg.user .avatar{background:#d5f4e8;color:#08734e}
+.msg.user .bubble{background:#e5f6fd;border:1px solid #cdebf7;color:#123c58;border-radius:16px 16px 5px 16px}
+.msg:not(.user) .bubble{color:#173b56}
+.composer-wrap{background:rgba(255,255,255,.92);border-top-color:#dcebf1}
+.composer{background:#fff;border:1px solid #cfe3ec;box-shadow:0 8px 28px rgba(16,58,82,.07)}
+.composer:focus-within{border-color:#79c9e9;box-shadow:0 8px 30px rgba(56,169,232,.13)}
+.composer textarea{color:#102f4a}
+.composer textarea::placeholder{color:#91a9b8}
+.send{background:#20a879;color:#fff;box-shadow:0 4px 12px rgba(32,168,121,.2)}
+.send:hover{background:#168e65}
+.primary{background:#20a879;color:#fff;box-shadow:0 4px 12px rgba(32,168,121,.18)}
+.primary:hover{background:#168e65}
+.status{color:#5d778c}
+.footnote{color:#8299a8}
+.modal{background:rgba(9,38,58,.25);backdrop-filter:blur(5px)}
+.dialog{background:#fff;border:1px solid #d9eaf1;color:#12344e;box-shadow:0 24px 80px rgba(13,50,73,.17)}
+.field{color:#55748a}
+.field input,.field textarea{background:#f5fbfe;border-color:#d4e7f0;color:#102f4a}
+.field input:focus,.field textarea:focus{border-color:#70c4e5;box-shadow:0 0 0 3px rgba(56,169,232,.12)}
+.dialog p{color:#5d778c!important}
+.danger{color:#c34d58}
+@media(max-width:700px){
+ .side{background:#fff;box-shadow:18px 0 45px rgba(16,58,82,.13)}
+ .top,.composer-wrap{background:rgba(255,255,255,.96)}
+}
 
 </style>
 </head>
