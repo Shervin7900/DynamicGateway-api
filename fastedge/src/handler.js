@@ -61,6 +61,31 @@ function corsPreflight() {
   });
 }
 
+
+async function readLimitedBody(request, limit) {
+  if (!request.body) return new ArrayBuffer(0);
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const result = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return result.buffer;
+}
+
 function upstreamHeaders(request, protocol, apiKey) {
   const headers = new Headers();
   for (const [key, value] of request.headers) {
@@ -106,8 +131,8 @@ async function proxy(request, url, protocol, apiKey, baseUrl) {
     if (length > 4 * 1024 * 1024) {
       return json({ error: { type: "invalid_request_error", message: "Request body exceeds the 4 MiB FastEdge limit." } }, 413);
     }
-    body = await request.arrayBuffer();
-    if (body.byteLength > 4 * 1024 * 1024) {
+    body = await readLimitedBody(request, 4 * 1024 * 1024);
+    if (body === null) {
       return json({ error: { type: "invalid_request_error", message: "Request body exceeds the 4 MiB FastEdge limit." } }, 413);
     }
   }
