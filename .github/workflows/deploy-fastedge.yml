@@ -1,0 +1,115 @@
+name: Deploy Gcore FastEdge
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_id:
+        description: "Existing FastEdge Modern HTTP app ID (leave blank to create a new draft app)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gcore-fastedge-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Gcore API secret
+        shell: bash
+        env:
+          GCORE_API_KEY: ${{ secrets.GCORE_API_KEY }}
+        run: |
+          if [[ -z "$GCORE_API_KEY" ]]; then
+            echo "::error::Missing repository secret GCORE_API_KEY. Add it under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build and test FastEdge WASM
+        working-directory: fastedge
+        run: |
+          npm install
+          npm test
+          npm run build
+
+      - name: Upload binary and deploy Modern HTTP app
+        shell: bash
+        env:
+          GCORE_API_KEY: ${{ secrets.GCORE_API_KEY }}
+          FASTEDGE_APP_ID: ${{ inputs.app_id }}
+        run: |
+          set -euo pipefail
+
+          test -s fastedge/dist/dynamicgateway.wasm || {
+            echo "::error::Build did not produce fastedge/dist/dynamicgateway.wasm"
+            exit 1
+          }
+
+          echo "Uploading WASI HTTP binary to Gcore FastEdge..."
+          binary_response="$(curl --silent --show-error --fail-with-body \
+            --request POST \
+            --url "https://api.gcore.com/fastedge/v1/binaries/raw" \
+            --header "Authorization: APIKey ${GCORE_API_KEY}" \
+            --header "Content-Type: application/octet-stream" \
+            --data-binary "@fastedge/dist/dynamicgateway.wasm")"
+
+          binary_id="$(jq -er '.id' <<< "$binary_response")"
+          api_type="$(jq -er '.api_type' <<< "$binary_response")"
+          binary_status="$(jq -r '.status // 1' <<< "$binary_response")"
+
+          if [[ "$api_type" != "wasi-http" ]]; then
+            echo "::error::Gcore detected api_type='$api_type', expected 'wasi-http'. Refusing to create an HTTP app."
+            exit 1
+          fi
+          if [[ "$binary_status" != "1" ]]; then
+            echo "::error::Gcore binary processing did not complete successfully (status=$binary_status). Response: $binary_response"
+            exit 1
+          fi
+
+          echo "Uploaded binary ID: $binary_id (wasi-http)"
+
+          if [[ -n "${FASTEDGE_APP_ID:-}" ]]; then
+            if [[ ! "$FASTEDGE_APP_ID" =~ ^[0-9]+$ ]]; then
+              echo "::error::app_id must be a numeric Gcore FastEdge application ID."
+              exit 1
+            fi
+
+            app_response="$(curl --silent --show-error --fail-with-body \
+              --request PATCH \
+              --url "https://api.gcore.com/fastedge/v1/apps/${FASTEDGE_APP_ID}" \
+              --header "Authorization: APIKey ${GCORE_API_KEY}" \
+              --header "Content-Type: application/json" \
+              --data "$(jq -cn --argjson binary "$binary_id" '{binary: $binary}')")"
+            echo "Updated existing FastEdge application."
+          else
+            app_response="$(curl --silent --show-error --fail-with-body \
+              --request POST \
+              --url "https://api.gcore.com/fastedge/v1/apps" \
+              --header "Authorization: APIKey ${GCORE_API_KEY}" \
+              --header "Content-Type: application/json" \
+              --data "$(jq -cn --arg name "dynamicgateway-api" --argjson binary "$binary_id" '{name: $name, binary: $binary, status: 0, comment: "DynamicGateway Modern HTTP API (WASI P2)" }')")"
+            echo "Created a new FastEdge application in draft/inactive status."
+          fi
+
+          app_id="$(jq -er '.id' <<< "$app_response")"
+          app_url="$(jq -r '.url // empty' <<< "$app_response")"
+          app_status="$(jq -r '.status // "unknown"' <<< "$app_response")"
+
+          echo "FASTEDGE_APP_ID=$app_id" >> "$GITHUB_OUTPUT"
+          echo "FASTEDGE_APP_URL=$app_url" >> "$GITHUB_OUTPUT"
+          echo "FastEdge app ID: $app_id"
+          echo "FastEdge app status: $app_status"
+          if [[ -n "$app_url" ]]; then
+            echo "FastEdge app URL: $app_url"
+          fi
+          echo "::notice::First-time apps are created inactive (status 0). Add the required application secrets and activate the app in Gcore before sending traffic."
