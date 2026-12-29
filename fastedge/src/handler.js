@@ -134,7 +134,13 @@ async function proxy(request, url, protocol, apiKey, baseUrl) {
     if (length > 4 * 1024 * 1024) {
       return json({ error: { type: "invalid_request_error", message: "Request body exceeds the 4 MiB FastEdge limit." } }, 413);
     }
-    body = await readLimitedBody(request, 4 * 1024 * 1024);
+    try {
+      body = await readLimitedBody(request, 4 * 1024 * 1024);
+      console.log("DynamicGateway request body bytes:", body?.byteLength ?? 0);
+    } catch (error) {
+      console.error("DynamicGateway proxy failed at stage:", stage, "error:", error?.name || "Error");
+      throw error;
+    }
     if (body === null) {
       return json({ error: { type: "invalid_request_error", message: "Request body exceeds the 4 MiB FastEdge limit." } }, 413);
     }
