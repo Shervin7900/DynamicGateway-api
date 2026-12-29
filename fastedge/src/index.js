@@ -81,8 +81,10 @@ async function proxy(request, url, protocol, apiKey, baseUrl) {
 
   const incoming = new URL(request.url);
   const path = incoming.pathname;
-  const allowed = ROUTES[protocol];
-  if (!allowed?.has(path)) return json({ error: { type: "not_found", message: "Unsupported provider route." } }, 404);
+  const allowed = protocol === "gemini"
+    ? /^\/v1beta\/models\/[A-Za-z0-9._-]+:(generateContent|streamGenerateContent)$/u.test(path)
+    : ROUTES[protocol]?.has(path);
+  if (!allowed) return json({ error: { type: "not_found", message: "Unsupported provider route." } }, 404);
 
   const target = new URL(base + path);
   target.search = incoming.search;
@@ -100,15 +102,12 @@ async function proxy(request, url, protocol, apiKey, baseUrl) {
     }
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort("FastEdge upstream deadline exceeded"), 850);
   try {
     const upstream = await fetch(target.toString(), {
       method: request.method,
       headers: upstreamHeaders(request, protocol, apiKey),
       body,
       redirect: "manual",
-      signal: controller.signal,
     });
 
     // Do not buffer the upstream body: return its stream directly so SSE can
@@ -128,17 +127,12 @@ async function proxy(request, url, protocol, apiKey, baseUrl) {
       headers: responseHeaders,
     });
   } catch (error) {
-    const timedOut = controller.signal.aborted;
     return json({
       error: {
-        type: timedOut ? "upstream_timeout" : "upstream_connection_error",
-        message: timedOut
-          ? "The upstream did not return response headers within the FastEdge request budget."
-          : "Could not connect to the configured AI provider.",
+        type: "upstream_connection_error",
+        message: "Could not connect to the configured AI provider.",
       },
-    }, timedOut ? 504 : 502);
-  } finally {
-    clearTimeout(timeout);
+    }, 502);
   }
 }
 
