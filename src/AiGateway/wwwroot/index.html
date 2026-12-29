@@ -49,7 +49,7 @@ body{background:linear-gradient(145deg,#f7fcff 0%,#eaf6fb 58%,#effaf5 100%)!impo
 <body>
 <div class="app">
 <aside class="side" id="sidebar"><div class="brand"><img src="/icon.svg" alt=""> DynamicGateway</div><button class="new" id="newChat">＋ &nbsp; New chat</button><div class="history" id="history"></div><div class="sidefoot">Your conversations stay in this browser.<br>API key is held only in this tab session.</div></aside>
-<main class="main"><header class="top"><div style="display:flex;align-items:center;gap:10px"><button class="secondary mobile-menu" id="menu" aria-label="Open menu">☰</button><strong id="chatTitle">New conversation</strong></div><div class="top-actions"><button class="secondary" id="settingsBtn">⚙ Settings</button></div></header>
+<main class="main"><header class="top"><div style="display:flex;align-items:center;gap:10px"><button class="secondary mobile-menu" id="menu" aria-label="Open menu">☰</button><strong id="chatTitle">New conversation</strong></div><div class="top-actions"><button class="secondary" id="themeToggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="theme-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.0 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z"/></svg></button><button class="secondary" id="settingsBtn">⚙ Settings</button></div></header>
 <section class="feed" id="feed"><div class="welcome" id="welcome"><img src="/icon.svg" width="58" height="58" alt=""><h1>Chat with your AI agents</h1><p>Connect to any model alias configured in your DynamicGateway provider settings. Replies are generated in the background and retrieved through your gateway.</p><span class="hint">Set your model and gateway key in Settings to begin.</span></div><div class="messages" id="messages"></div></section>
 <div class="composer-wrap"><div class="status" id="status">Not connected · open Settings to add your gateway key and model.</div><form class="composer" id="composer"><textarea id="prompt" rows="1" placeholder="Message your AI agent…" aria-label="Message" disabled></textarea><button class="send" id="send" type="submit" disabled aria-label="Send">↑</button></form><div class="footnote">AI responses can be inaccurate. Do not send secrets or sensitive personal information.</div></div></main>
 </div>
@@ -92,5 +92,62 @@ $('composer').addEventListener('submit',e=>{e.preventDefault();const t=$('prompt
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 if(chats.length){currentId=chats[0].id;render()}else newChat();
 if(!apiKey)setTimeout(openSettings,350);
+</script>
+
+<style>
+/* Optional dark appearance, toggled by the header control */
+html.dark{color-scheme:dark}
+html.dark body{background:linear-gradient(145deg,#091521 0%,#102538 58%,#102b27 100%)!important;color:#e8f2f8!important}
+html.dark .side,html.dark .dialog{background:#102438!important;color:#e8f2f8!important;border-color:#29465a!important}
+html.dark .side{box-shadow:8px 0 28px rgba(0,0,0,.18)}
+html.dark .brand,html.dark .top strong,html.dark .welcome h1,html.dark .dialog h2{color:#e7f5fc}
+html.dark .new{background:#17364b!important;border-color:#2b5269!important;color:#8ed8fa!important}
+html.dark .new:hover{background:#1d455d!important}
+html.dark .history button{color:#a8bfce}
+html.dark .history button.active,html.dark .history button:hover{background:#1d4055!important;color:#e6f7ff!important}
+html.dark .top,html.dark .composer-wrap{background:rgba(13,31,47,.97)!important;border-color:#29465a!important}
+html.dark .secondary{background:#173247!important;border-color:#315269!important;color:#d6eaf4!important}
+html.dark .secondary:hover{background:#20445c!important}
+html.dark .welcome p,html.dark .status{color:#a8bfce}
+html.dark .welcome .hint{background:#173247!important;border-color:#315269!important;color:#b8d1df}
+html.dark .avatar{background:#1b455d!important;color:#83d6fa!important}
+html.dark .msg.user .avatar{background:#174b40!important;color:#8ce2c2!important}
+html.dark .msg.user .bubble{background:#17384b!important;border-color:#2c5369!important;color:#e1f2fa!important}
+html.dark .msg:not(.user) .bubble{color:#e0edf4!important}
+html.dark .composer{background:#112b40!important;border-color:#315269!important;box-shadow:0 8px 28px rgba(0,0,0,.2)!important}
+html.dark .composer:focus-within{border-color:#38a9e8!important;box-shadow:0 8px 30px rgba(56,169,232,.15)!important}
+html.dark .composer textarea{color:#e8f2f8!important}
+html.dark .composer textarea::placeholder{color:#829eaf!important}
+html.dark .send,html.dark .primary{background:#168e65!important;color:#fff!important}
+html.dark .send:hover,html.dark .primary:hover{background:#20a879!important}
+html.dark .footnote{color:#91a9b8}
+html.dark .modal{background:rgba(0,0,0,.62)!important}
+html.dark .field{color:#b1c8d6}
+html.dark .field input,html.dark .field textarea{background:#0b1d2b!important;border-color:#315269!important;color:#e8f2f8!important}
+html.dark .field input:focus,html.dark .field textarea:focus{border-color:#38a9e8!important}
+html.dark .danger{color:#ff9d9d}
+@media(max-width:700px){html.dark .side{background:#102438!important}html.dark .top,html.dark .composer-wrap{background:rgba(13,31,47,.98)!important}}
+#themeToggle{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;padding:0}
+#themeToggle svg{display:block}
+</style>
+<script>
+(()=>{
+  const root=document.documentElement;
+  const button=document.getElementById('themeToggle');
+  const moon='<svg class="theme-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z"/></svg>';
+  const sun='<svg class="theme-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>';
+  const setTheme=dark=>{
+    root.classList.toggle('dark',dark);
+    button.innerHTML=dark?sun:moon;
+    const label=dark?'Switch to light mode':'Switch to dark mode';
+    button.setAttribute('aria-label',label);
+    button.title=label;
+    try{localStorage.setItem('dg-theme',dark?'dark':'light')}catch(e){}
+  };
+  let saved='light';
+  try{saved=localStorage.getItem('dg-theme')||'light'}catch(e){}
+  setTheme(saved==='dark');
+  button.addEventListener('click',()=>setTheme(!root.classList.contains('dark')));
+})();
 </script>
 </body></html>
