@@ -1,9 +1,12 @@
 import { getEnv } from "fastedge::env";
+import { getSecret } from "fastedge::secret";
 import { createStaticServer } from "@gcoredev/fastedge-sdk-js";
 import { staticAssetManifest } from "./static-assets.js";
 import { handle, setEnvironmentReader } from "./handler.js";
 
-setEnvironmentReader(getEnv);
+// FastEdge Secrets Manager values are read with getSecret(), not getEnv().
+// Keep getEnv() as a fallback for non-sensitive configuration and local setups.
+setEnvironmentReader(name => getSecret(name) ?? getEnv(name));
 
 // This is initialized at module scope so the SDK embeds the static PWA files
 // into the WASM binary at build time.
