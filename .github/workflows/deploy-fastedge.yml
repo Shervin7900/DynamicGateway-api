@@ -1,6 +1,12 @@
 name: Deploy Gcore FastEdge
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'fastedge/**'
+      - '.github/workflows/deploy-fastedge.yml'
   workflow_dispatch:
     inputs:
       app_id:
