@@ -133,6 +133,36 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
 </style>
+
+<style id="full-bleed-responsive-layout">
+/* Full-viewport app shell: remove outer gutters and max-width constraints */
+html,body{width:100%;max-width:none!important;margin:0!important;padding:0!important}
+body{min-width:320px;min-height:100vh;min-height:100dvh;overflow:hidden}
+.app,.app-shell,.main,.page,.container,.content,.layout{width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important}
+.app{min-height:100vh;min-height:100dvh}
+.main{min-width:0}
+.top{width:100%;box-sizing:border-box}
+.feed{width:100%;box-sizing:border-box}
+.composer-wrap{width:100%;box-sizing:border-box}
+@media(min-width:701px){
+ .app{grid-template-columns:clamp(220px,19vw,300px) minmax(0,1fr)!important}
+ .main{width:100%;min-width:0}
+ .feed{padding-left:clamp(18px,2.5vw,40px)!important;padding-right:clamp(18px,2.5vw,40px)!important}
+ .messages,.composer,.status{width:100%;max-width:min(100%,1100px)!important}
+}
+@media(min-width:701px) and (max-width:900px){
+ .app{grid-template-columns:210px minmax(0,1fr)!important}
+ .feed{padding-left:16px!important;padding-right:16px!important}
+}
+@media(max-width:700px){
+ body{height:100dvh}
+ .app{width:100vw!important;height:100dvh!important;min-height:0;grid-template-columns:minmax(0,1fr)!important}
+ .main{width:100vw!important;max-width:none!important}
+ .top,.feed,.composer-wrap{width:100%!important;max-width:none!important}
+ .feed{padding-left:12px!important;padding-right:12px!important}
+ .messages,.composer,.status{width:100%;max-width:none!important}
+}
+</style>
 </head>
 <body>
 <div class="app">
