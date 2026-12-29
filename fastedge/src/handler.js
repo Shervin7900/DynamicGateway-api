@@ -107,6 +107,7 @@ function upstreamHeaders(request, protocol, apiKey) {
 }
 
 async function proxy(request, url, protocol, apiKey, baseUrl) {
+  let stage = "validate_provider";
   const base = safeProviderBase(baseUrl, baseUrl);
   if (!base) return json({ error: { type: "configuration_error", message: `Invalid HTTPS ${protocol} provider base URL.` } }, 503);
 
@@ -127,6 +128,8 @@ async function proxy(request, url, protocol, apiKey, baseUrl) {
 
   let body;
   if (request.method !== "GET" && request.method !== "HEAD") {
+    stage = "read_request_body";
+    console.log("DynamicGateway proxy stage:", stage);
     const length = Number(request.headers.get("content-length") || 0);
     if (length > 4 * 1024 * 1024) {
       return json({ error: { type: "invalid_request_error", message: "Request body exceeds the 4 MiB FastEdge limit." } }, 413);
@@ -138,6 +141,8 @@ async function proxy(request, url, protocol, apiKey, baseUrl) {
   }
 
   try {
+    stage = "upstream_fetch";
+    console.log("DynamicGateway proxy stage:", stage);
     const upstream = await fetch(target.toString(), {
       method: request.method,
       headers: upstreamHeaders(request, protocol, apiKey),
@@ -145,9 +150,9 @@ async function proxy(request, url, protocol, apiKey, baseUrl) {
       redirect: "manual",
     });
 
-    // Do not buffer the upstream body: return its stream directly so SSE can
-    // begin flowing immediately. PAYG's one-second wall-clock limit still
-    // means long generations may be terminated by the platform.
+    stage = "copy_upstream_headers";
+    console.log("DynamicGateway proxy stage:", stage, "status:", upstream.status);
+    // Keep the upstream body streaming; do not log request or response content.
     const responseHeaders = new Headers();
     for (const [key, value] of upstream.headers) {
       const lower = key.toLowerCase();
@@ -156,12 +161,15 @@ async function proxy(request, url, protocol, apiKey, baseUrl) {
     }
     responseHeaders.set("cache-control", "no-store");
     responseHeaders.set("access-control-allow-origin", "*");
+    stage = "create_gateway_response";
+    console.log("DynamicGateway proxy stage:", stage);
     return new Response(upstream.body, {
       status: upstream.status,
       statusText: upstream.statusText,
       headers: responseHeaders,
     });
   } catch (error) {
+    console.error("DynamicGateway proxy failed at stage:", stage, "error:", error?.name || "Error");
     return json({
       error: {
         type: "upstream_connection_error",
