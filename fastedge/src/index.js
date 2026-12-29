@@ -8,7 +8,7 @@ const json = (value, status = 200, extraHeaders = {}) =>
     },
   });
 
-async function handle(request) {
+export async function handle(request) {
   const url = new URL(request.url);
   const method = request.method.toUpperCase();
 
@@ -60,10 +60,12 @@ async function handle(request) {
   });
 }
 
-addEventListener("fetch", (event) => {
-  event.respondWith(
-    handle(event.request).catch(() =>
-      json({ error: { type: "internal_error", message: "Request failed." } }, 500)
-    )
-  );
-});
+if (typeof addEventListener === "function") {
+  addEventListener("fetch", (event) => {
+    event.respondWith(
+      handle(event.request).catch(() =>
+        json({ error: { type: "internal_error", message: "Request failed." } }, 500)
+      )
+    );
+  });
+}
