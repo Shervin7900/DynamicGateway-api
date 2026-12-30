@@ -17,6 +17,11 @@ builder.Services.AddHttpClient("upstream").ConfigurePrimaryHttpMessageHandler(()
     AutomaticDecompression = System.Net.DecompressionMethods.All
 });
 builder.Services.AddSingleton<GatewayProxy>();
+builder.Services.AddHttpClient("telegram", client => client.Timeout = TimeSpan.FromSeconds(35));
+builder.Services.AddSingleton<TelegramChatStore>();
+builder.Services.AddSingleton<TelegramAiService>();
+builder.Services.AddSingleton<TelegramBotService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<TelegramBotService>());
 
 var app = builder.Build();
 app.UseDefaultFiles();
@@ -123,6 +128,17 @@ app.MapGet("/", async context =>
     await context.Response.SendFileAsync(Path.Combine(app.Environment.ContentRootPath, "wwwroot", "index.html"));
 });
 app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "AiGateway" }));
+app.MapGet("/health/telegram", async (TelegramBotService bot, CancellationToken ct) =>
+{
+    var check = await bot.CheckConnectivityAsync(ct);
+    return Results.Json(new
+    {
+        status = check.Connected ? "healthy" : "unhealthy",
+        service = "telegram-bot",
+        botUsername = check.Username,
+        detail = check.Status
+    }, statusCode: check.Connected ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
+});
 app.MapGet("/admin", async context =>
 {
     context.Response.ContentType = "text/html; charset=utf-8";
