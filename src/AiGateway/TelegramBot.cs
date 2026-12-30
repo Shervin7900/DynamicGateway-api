@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -329,6 +330,8 @@ public sealed class TelegramBotService(
                 await SendTextAsync(chatId, HelpText(preference.Language), ct);
                 break;
             case "/status":
+            case "📊 status":
+            case "📊 وضعیت":
                 var selectedModel = preference.Model ?? ai.DefaultModel;
                 await SendTextAsync(chatId, preference.Language == "fa"
                     ? $"وضعیت ربات: فعال\nمدل: {selectedModel}\nزبان: فارسی"
@@ -337,6 +340,7 @@ public sealed class TelegramBotService(
             case "/language":
             case "🌐 language":
             case "🌐 زبان":
+            case "🌐 تغییر زبان":
                 await SendLanguageMenuAsync(chatId, preference.Language, ct);
                 break;
             case "english 🇬🇧":
@@ -352,6 +356,8 @@ public sealed class TelegramBotService(
                 await ShowMenuAsync(chatId, isPrivate, "fa", ct);
                 break;
             case "/models":
+            case "🤖 models":
+            case "🤖 مدل‌ها":
                 await SendModelsAsync(chatId, preference.Language, ct);
                 break;
             case "/model":
@@ -369,6 +375,8 @@ public sealed class TelegramBotService(
                 await SendTextAsync(chatId, $"Model set to {args}.", ct);
                 break;
             case "/clear":
+            case "🧹 clear chat":
+            case "🧹 پاک کردن گفتگو":
                 var sender = message.TryGetProperty("from", out var from) && from.TryGetProperty("id", out var fromId) ? fromId.ToString() : chatId;
                 ai.ClearHistory(isPrivate ? chatId : chatId + ":" + sender);
                 await SendTextAsync(chatId, "Conversation history cleared.", ct);
