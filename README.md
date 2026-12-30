@@ -24,6 +24,19 @@ dotnet run --project src/AiGateway
 ```
 Development defaults are intentionally marked as development-only. Never use them in production.
 
+## Telegram AI bot
+
+The app includes a Telegram bot that uses the same configured AI providers as the gateway. It supports OpenAI-compatible, Anthropic Messages, and Gemini providers; short per-user conversation context; model selection; persistent English/Persian preferences; a reply keyboard; group chats; and a Telegram connectivity endpoint at `/health/telegram`.
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) and copy its token into the private hosting environment variable `TELEGRAM_BOT_TOKEN`.
+2. Deploy once, open a private chat with your bot, and send `/chatid`. Add the returned ID to `TELEGRAM_CHAT_ID` in EthioDeploy, then redeploy.
+3. In the gateway admin dashboard, configure an enabled provider and a model alias. Set `TELEGRAM_DEFAULT_MODEL` to that alias. Alternatively, use `/models` and `/model MODEL_ALIAS` in Telegram.
+4. Send `/start`, then send a normal text message to chat with the selected model. Use `/clear` to clear the current conversation context.
+
+For a group, add the bot, send `/chatid`, and set the returned ID as `TELEGRAM_PUBLIC_CHAT_ID`. Telegram privacy mode allows slash commands; disable privacy in BotFather only if you want the bot to receive ordinary group messages. The bot accepts messages only from the configured private/group chat IDs; keep the token and chat IDs private. Preferences are persisted beside the provider store, so keep the existing `/app/data` volume mounted.
+
+Useful commands: `/start`, `/help`, `/chatid`, `/status`, `/models`, `/model MODEL_ALIAS`, `/language`, `/clear`, and `/website`.
+
 ## PWA chat app
 
 An installable browser chat app is served from `/`. See [docs/PWA_AND_GCORE.md](docs/PWA_AND_GCORE.md) for setup, model selection, and Gcore routing.
